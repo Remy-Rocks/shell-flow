@@ -1,25 +1,38 @@
 # Microsoft.PowerShell_profile.ps1
 
 # ==========================================================================
-#    Table of Contents
+#region    Configuration (Managed by install.ps1)
 # ==========================================================================
+
+$EnableEnrichment = $true
+$GistBase = "https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw"
+$ThemeName = "jens.omp.json"
+$ThemeFolder = "$HOME\.poshthemes\"
+$ThemePath = Join-Path $ThemeFolder $ThemeName
+
+#endregion =================================================================
+
+# ==========================================================================
+#region    Table of Contents
+# ==========================================================================
+
 # 1. Modules & Plugins
 # 2. Autocompletion
 # 3. Aliases & Shortcuts
-# 4. Enrichment
+# 4. Maintenance & Enrichment
 # 5. STARTUP
-# ==========================================================================
 
+#endregion =================================================================
 
 # --------------------------------------------------------------------------
-#    1. Modules & Plugins
+#region    1. Modules & Plugins
 # --------------------------------------------------------------------------
 
 # oh-my-posh Init
 if (Get-Command oh-my-posh -ErrorAction SilentlyContinue) {
-    $ompTheme = "$HOME\.poshthemes\jens.omp.json"
-    if (Test-Path $ompTheme) {
-        oh-my-posh init pwsh --config $ompTheme | Invoke-Expression
+    $ThemePath = "$Themepath"
+    if (Test-Path $ThemePath) {
+        oh-my-posh init pwsh --config $ThemePath | Invoke-Expression
     }
     else {
         oh-my-posh init pwsh | Invoke-Expression
@@ -50,8 +63,10 @@ if (Get-Command fzf -ErrorAction SilentlyContinue) {
     }
 }
 
+#endregion -----------------------------------------------------------------
+
 # --------------------------------------------------------------------------
-#    2. Autocompletion
+#region    2. Autocompletion
 # --------------------------------------------------------------------------
 
 # Smart History Autocomplete
@@ -98,8 +113,10 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
     }
 }
 
+#endregion -----------------------------------------------------------------
+
 # --------------------------------------------------------------------------
-#    3. Aliases & Shortcuts
+#region    3. Aliases & Shortcuts
 # --------------------------------------------------------------------------
 
 # C#.NET
@@ -170,18 +187,35 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
 
 # if (Get-Command lazygit -ErrorAction SilentlyContinue) { Set-Alias -Name lg -Value lazygit }
 
+#endregion -----------------------------------------------------------------
+
 # --------------------------------------------------------------------------
-#    4. Enrichment
+#region    4. Maintenance & Enrichment
 # --------------------------------------------------------------------------
 
-$jensConfig = if (Test-Path "$HOME\.config\jens-config.json") {
-    Get-Content "$HOME\.config\jens-config.json" | ConvertFrom-Json
-}
-else {
-    [PSCustomObject]@{ Enrichment = $true } # hoe wordt dit dan doorgegeven/gebruikt? 
+
+function FlowUpdate {
+    Write-Host "Updating theme and profile from Gist..." -ForegroundColor Cyan
+    New-Item -ItemType Directory -Force -Path "$ThemeFolder" | Out-Null
+    Invoke-WebRequest "$GistBase/jens.omp.json" -OutFile "$ThemePath"
+
+    $newProfile = (Invoke-WebRequest "$GistBase/Microsoft.PowerShell_profile.ps1").Content
+    $newProfile = $newProfile -replace '\$EnableEnrichment\s*=\s*\$(true|false)', "`$EnableEnrichment = `$$EnableEnrichment"
+    $newProfile = $newProfile -replace '\$GistBase\s*=\s*".*?"', "`$GistBase = `"$GistBase`""
+    Set-Content -Path $PROFILE -Value $newProfile -Encoding UTF8
+
+    Write-Host "Updated! Reloading profile..." -ForegroundColor Green
+    . $PROFILE
 }
 
-if ($jensConfig.Enrichment) {
+# $jensConfig = if (Test-Path "$HOME\.config\jens-config.json") {
+#     Get-Content "$HOME\.config\jens-config.json" | ConvertFrom-Json
+# }
+# else {
+#     [PSCustomObject]@{ Enrichment = $true } # hoe wordt dit dan doorgegeven/gebruikt? 
+# }
+
+if ($EnableEnrichment) {
     function bonfire {
         Clear-Host
         Write-Host "`n        (  .      )" -ForegroundColor DarkYellow
@@ -193,13 +227,16 @@ if ($jensConfig.Enrichment) {
     }
 }
 
+#endregion -----------------------------------------------------------------
 
 
 # --------------------------------------------------------------------------
-#    5. STARTUP
+#region    5. STARTUP
 # --------------------------------------------------------------------------
 
 if (Get-Command fastfetch -ErrorAction SilentlyContinue) {
     Set-Alias ff fastfetch
     fastfetch
 }
+
+#endregion -----------------------------------------------------------------

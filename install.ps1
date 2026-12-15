@@ -5,7 +5,7 @@ param(
     [switch]$Custom
 )
 $ErrorActionPreference = "Stop"
-$origin = "https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw"
+$GistBase = "https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw"
 $ThemeName = "jens.omp.json"
 $ThemeTargetFolder = "$HOME\.poshthemes\"
 $ThemeTargetPath = Join-Path $ThemeTargetFolder $ThemeName
@@ -108,16 +108,27 @@ if ((Get-Command fzf -ErrorAction SilentlyContinue) -or ($toInstall.Id -contains
 New-Item -ItemType Directory -Force -Path $ThemeTargetFolder | Out-Null # what if this directory amready exists?
 New-Item -ItemType Directory -Force -Path (Split-Path $PROFILE) | Out-Null
 
-# Download the theme if it doesn't exist locally
+# Install theme and profile from local files if possible, otherwise download from Gist
 if ($PSScriptRoot -and (Test-Path $localTheme) -and (Test-Path $localProfile)) {
+    Write-Host "Installing Oh My Posh theme..." -ForegroundColor Cyan
     Copy-Item $localTheme $ThemeTargetPath -Force
+
+    Write-Host "Installing PowerShell profile..." -ForegroundColor Cyan
     Copy-Item $localProfile $PROFILE -Force
 }
 else {
-    Write-Host "Downloading Oh My Posh theme & PowerShell profile..." -ForegroundColor Cyan
-    Invoke-WebRequest "$origin/$ThemeName" -OutFile $ThemeTargetPath
-    Invoke-WebRequest "$origin/Microsoft.PowerShell_profile.ps1" -OutFile $PROFILE
+    Write-Host "Installing Oh My Posh theme..." -ForegroundColor Cyan
+    Invoke-WebRequest "$GistBase/$ThemeName" -OutFile $ThemeTargetPath
+
+    Write-Host "Installing PowerShell profile..." -ForegroundColor Cyan
+    Invoke-WebRequest "$GistBase/Microsoft.PowerShell_profile.ps1" -OutFile $PROFILE
 }
-Write-Host "`nSetup complete! Run '. `$PROFILE' to reload." -ForegroundColor Green
+
+# Update the profile with user preferences (getting the content from profile here seems redundant)
+$profileContent = $profileContent -replace '\$EnableEnrichment\s*=\s*\$(true|false)', "`$EnableEnrichment = `$$enableEnrichment"
+$profileContent = $profileContent -replace '\$GistBase\s*=\s*".*?"', "`$GistBase = `"$gistBase`""
+Set-Content -Path $PROFILE -Value $PROFILE -Encoding UTF8
 
 #endregion
+
+Write-Host "`nSetup complete! Run '. `$PROFILE' to reload." -ForegroundColor Green
