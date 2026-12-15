@@ -5,7 +5,15 @@ param(
     [switch]$Custom
 )
 $ErrorActionPreference = "Stop"
-$gistBase = "https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw"
+$origin = "https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw"
+$ThemeName = "jens.omp.json"
+$ThemeTargetFolder = "$HOME\.poshthemes\"
+$ThemeTargetPath = Join-Path $ThemeTargetFolder $ThemeName
+$localTheme = Join-Path $PSScriptRoot $ThemeName # of @ThemeName ?
+$localProfile = Join-Path $PSScriptRoot "Microsoft.PowerShell_profile.ps1"
+
+#region Packages
+
 
 # Core packages vs. optional extras
 $corePackages = @(
@@ -83,21 +91,33 @@ if ((Get-Command fzf -ErrorAction SilentlyContinue) -or ($toInstall.Id -contains
     }
 }
 
+#endregion
+
+#region Installation
+
+
 # Save user preferences for the profile to read
-$config = @{
-    Enrichment = $enableEnrichment
-}
-$config | ConvertTo-Json | Set-Content "$HOME\.config\jens-config.json" # liever deze standaard loc right?
+# $config = @{
+#     Enrichment = $enableEnrichment
+# }
+# $config | ConvertTo-Json | Set-Content "$HOME\.config\jens-config.json" # Liever deze standaard loc right? Trouwens niet beter env variable maken of in profile?
 
-# Download theme & profile
-Write-Host "Downloading Oh My Posh theme & PowerShell profile..." -ForegroundColor Cyan
-New-Item -ItemType Directory -Force -Path "$HOME\.poshthemes" | Out-Null
-# why load from file? isn't this coming into the gist itself; where this setups also belonged, or am I misstaken?
-Invoke-WebRequest "$gistBase/jens.omp.json" -OutFile "$HOME\.poshthemes\jens.omp.json" 
+# Install Oh my Posh theme
 
+# Ensure the target directory exists
+New-Item -ItemType Directory -Force -Path $ThemeTargetFolder | Out-Null # what if this directory amready exists?
 New-Item -ItemType Directory -Force -Path (Split-Path $PROFILE) | Out-Null
 
-Write-Host "Downloading PowerShell profile..." -ForegroundColor Cyan
-Invoke-WebRequest "$gistBase/Microsoft.PowerShell_profile.ps1" -OutFile $PROFILE
-
+# Download the theme if it doesn't exist locally
+if ($PSScriptRoot -and (Test-Path $localTheme) -and (Test-Path $localProfile)) {
+    Copy-Item $localTheme $ThemeTargetPath -Force
+    Copy-Item $localProfile $PROFILE -Force
+}
+else {
+    Write-Host "Downloading Oh My Posh theme & PowerShell profile..." -ForegroundColor Cyan
+    Invoke-WebRequest "$origin/$ThemeName" -OutFile $ThemeTargetPath
+    Invoke-WebRequest "$origin/Microsoft.PowerShell_profile.ps1" -OutFile $PROFILE
+}
 Write-Host "`nSetup complete! Run '. `$PROFILE' to reload." -ForegroundColor Green
+
+#endregion
