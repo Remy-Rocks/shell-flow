@@ -13,9 +13,9 @@
 
 # Credentials
 [include]
-	path = ~/.gitconfig-personal
+	path = .personal
 [includeIf "gitdir/i:D:/howest/"]
-	path = ~/.gitconfig-howest
+	path = .howest
 
 [includeIf "gitdir/i:D:/howest/PROG/Kainn's Vault/"]
-	path = ~/.gitconfig-personal
+	path = .personal
