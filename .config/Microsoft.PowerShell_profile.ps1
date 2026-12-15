@@ -174,14 +174,23 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
 #    4. Enrichment
 # --------------------------------------------------------------------------
 
-function bonfire {
-    Clear-Host
-    Write-Host "`n        (  .      )" -ForegroundColor DarkYellow
-    Write-Host "         )   (    )" -ForegroundColor Yellow
-    Write-Host "        (  🔥  )  )" -ForegroundColor Red
-    Write-Host "       -----------" -ForegroundColor DarkGray
-    Write-Host "    [ BONFIRE LIT ]" -ForegroundColor Yellow
-    Write-Host "   Progress saved. Take a break, Ashen One.`n" -ForegroundColor Cyan
+$jensConfig = if (Test-Path "$HOME\.config\jens-config.json") {
+    Get-Content "$HOME\.config\jens-config.json" | ConvertFrom-Json
+}
+else {
+    [PSCustomObject]@{ Enrichment = $true } # hoe wordt dit dan doorgegeven/gebruikt? 
+}
+
+if ($jensConfig.Enrichment) {
+    function bonfire {
+        Clear-Host
+        Write-Host "`n        (  .      )" -ForegroundColor DarkYellow
+        Write-Host "         )   (    )" -ForegroundColor Yellow
+        Write-Host "        (  🔥  )  )" -ForegroundColor Red
+        Write-Host "       -----------" -ForegroundColor DarkGray
+        Write-Host "    [ BONFIRE LIT ]" -ForegroundColor Yellow
+        Write-Host "   Progress saved. Take a break, Ashen One.`n" -ForegroundColor Cyan
+    }
 }
 
 
