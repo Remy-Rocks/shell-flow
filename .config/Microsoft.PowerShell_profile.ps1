@@ -6,7 +6,8 @@
 # 1. Modules & Plugins
 # 2. Autocompletion
 # 3. Aliases & Shortcuts
-# 4. 
+# 4. Enrichment
+# 5. STARTUP
 # ==========================================================================
 
 
@@ -15,11 +16,14 @@
 # --------------------------------------------------------------------------
 
 # oh-my-posh Init
-oh-my-posh init pwsh --config "$HOME\.poshthemes\jens.omp.json" | Invoke-Expression
-
-# Load File & Folder Icons (if installed)
-if (Get-Module -ListAvailable -Name Terminal-Icons) {
-    Import-Module Terminal-Icons
+if (Get-Command oh-my-posh -ErrorAction SilentlyContinue) {
+    $ompTheme = "$HOME\.poshthemes\jens.omp.json"
+    if (Test-Path $ompTheme) {
+        oh-my-posh init pwsh --config $ompTheme | Invoke-Expression
+    }
+    else {
+        oh-my-posh init pwsh | Invoke-Expression
+    }
 }
 
 # Smart 'z' folder jumping (replaces cd)
@@ -39,17 +43,18 @@ if (Get-Command bat -ErrorAction SilentlyContinue) {
 }
 
 # Fuzzy Finder (fzf) default options for colors
-$env:FZF_DEFAULT_OPTS = "--color=bg+:#283457,bg:#1A1B26,spinner:#7DCFFF,hl:#7AA2F7,fg:#C0CAF5,header:#565F89,info:#BB9AF7,pointer:#7DCFFF,marker:#9ECE6A,fg+:#C0CAF5,prompt:#7AA2F7,hl+:#7DCFFF"
-if (Get-Module -ListAvailable -Name PSFzf) {
-    Import-Module PSFzf
-    Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r'
+if (Get-Command fzf -ErrorAction SilentlyContinue) {
+    $env:FZF_DEFAULT_OPTS = "--color=bg+:#283457,bg:#1A1B26,spinner:#7DCFFF,hl:#7AA2F7,fg:#C0CAF5,header:#565F89,info:#BB9AF7,pointer:#7DCFFF,marker:#9ECE6A,fg+:#C0CAF5,prompt:#7AA2F7,hl+:#7DCFFF"
+    if (Import-Module PSFzf -PassThru -ErrorAction SilentlyContinue) {
+        Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r'
+    }
 }
 
 # --------------------------------------------------------------------------
 #    2. Autocompletion
 # --------------------------------------------------------------------------
 
-#  Smart History Autocomplete
+# Smart History Autocomplete
 Set-PSReadLineOption -PredictionSource HistoryAndPlugin
 Set-PSReadLineOption -PredictionViewStyle InlineView
 Set-PSReadLineKeyHandler -Key Tab -Function Complete
@@ -70,10 +75,26 @@ Set-PSReadLineOption -Colors @{
 }
 
 # Enable dotnet CLI Autocomplete
-Register-ArgumentCompleter -Native -CommandName dotnet -ScriptBlock {
-    param($wordToComplete, $commandAst, $cursorPosition)
-    dotnet complete --position $cursorPosition "$commandAst" | ForEach-Object {
-        [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+if (Get-Command dotnet -ErrorAction SilentlyContinue) {
+    Register-ArgumentCompleter -Native -CommandName dotnet -ScriptBlock {
+        param($wordToComplete, $commandAst, $cursorPosition)
+        dotnet complete --position $cursorPosition "$commandAst" | ForEach-Object {
+            [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+        }
+    }
+}
+
+# Enable Git Branch & Tag Autocomplete
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    Register-ArgumentCompleter -CommandName glog, check, push, pull -ScriptBlock {
+        param($wordToComplete, $commandAst, $cursorPosition)
+        
+        # Ask Git for all local/remote branches and tags
+        git for-each-ref --format="%(refname:short)" refs/heads refs/remotes refs/tags 2>$null |
+        Where-Object { $_ -like "$wordToComplete*" } |
+        ForEach-Object {
+            [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+        }
     }
 }
 
@@ -81,22 +102,26 @@ Register-ArgumentCompleter -Native -CommandName dotnet -ScriptBlock {
 #    3. Aliases & Shortcuts
 # --------------------------------------------------------------------------
 
-Set-Alias ff fastfetch
-
-
 # C#.NET
+if (Get-Command dotnet -ErrorAction SilentlyContinue) {
+    # .NET Shortcuts
+    function dr { dotnet run @args }
+    function dw { dotnet watch run @args }
+    function dt { dotnet test @args }
+    function db { dotnet build @args }
 
-# .NET Shortcuts
-function dr { dotnet run @args }
-function dw { dotnet watch run @args }
-function dt { dotnet test @args }
-function db { dotnet build @args }
+    # Entity Framework Core Shortcuts
+    # function efadd { param($name) dotnet ef migrations add $name }
+    # function efup { dotnet ef database update }
 
-# Entity Framework Core Shortcuts
-# function efadd { param($name) dotnet ef migrations add $name }
-# function efup { dotnet ef database update }
-
-# Commands
+    # Tijdelijke C# Sandbox
+    function scratch {
+        $dir = "$env:TEMP\csharp-scratch-$(Get-Random)"
+        dotnet new console -o $dir | Out-Null
+        Set-Location $dir
+        sln
+    }
+}
 
 # Solution Opener
 function sln {
@@ -110,14 +135,6 @@ function sln {
     }
 }
 
-# Tijdelijke C# Sandbox
-function scratch {
-    $dir = "$env:TEMP\csharp-scratch-$(Get-Random)"
-    dotnet new console -o $dir | Out-Null
-    Set-Location $dir
-    sln
-}
-
 # Welke app blokkeert mijn poort?
 function port {
     param([int]$p)
@@ -126,18 +143,31 @@ function port {
 }
 
 # GIT
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    # Snelle GIT shortcuts
+    function gs { git status @args }
+    function ga {
+        if ($args) { git add @args }
+        else { git add . }
+    }
+    function commit { git commit -m "$args" }
+    function push { git push @args }
+    function pull { git pull @args } 
+    function check { git checkout @args }
+    function glog {
+        param(
+            [switch]$s,
+            [Parameter(ValueFromRemainingArguments)]
+            $rest
+        )
 
-# Snelle GIT shortcuts
-function gs { git status }
-function ga {
-    if ($args) { git add @args }
-    else { git add . }
+        $gitArgs = @('log', '--decorate', '--graph', '--oneline')
+        if ($s) { $gitArgs += '--simplify-by-decoration' }
+
+        git @gitArgs @rest
+    }
 }
-function commit { param($m) git commit -m "$m" }
-function push { git push @args }
-function pull { git pull @args } 
-function check { git checkout @args }
-function glog { git log --decorate --simplify-by-decoration --graph --oneline }
+
 # if (Get-Command lazygit -ErrorAction SilentlyContinue) { Set-Alias -Name lg -Value lazygit }
 
 # --------------------------------------------------------------------------
@@ -155,5 +185,12 @@ function bonfire {
 }
 
 
-# STARTUP
-fastfetch
+
+# --------------------------------------------------------------------------
+#    5. STARTUP
+# --------------------------------------------------------------------------
+
+if (Get-Command fastfetch -ErrorAction SilentlyContinue) {
+    Set-Alias ff fastfetch
+    fastfetch
+}
