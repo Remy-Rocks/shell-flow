@@ -1,0 +1,21 @@
+[core]
+	editor = \"D:\\programs\\Microsoft VS Code\\bin\\code\" --wait
+	ignoreCase = true
+[safe]
+	directory = TradingOS
+[init]
+	defaultBranch = main
+[credential]
+	useHttpPath = true
+[alias]
+	lg = log --all --decorate --graph --oneline
+	lgs = log --all --decorate --graph --oneline --simplify-by-decoration
+
+# Credentials
+[include]
+	path = ~/.gitconfig-personal
+[includeIf "gitdir/i:D:/howest/"]
+	path = ~/.gitconfig-howest
+
+[includeIf "gitdir/i:D:/howest/PROG/Kainn's Vault/"]
+	path = ~/.gitconfig-personal
