@@ -6,9 +6,9 @@
 
 $EnableEnrichment = $true
 $GistBase = "https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw"
-$ThemeName = "jens.omp.json"
+$ThemeFile = "jens.omp.json"
 $ThemeFolder = "$HOME\.poshthemes\"
-$ThemePath = Join-Path $ThemeFolder $ThemeName
+$ThemePath = Join-Path $ThemeFolder $ThemeFile
 
 #endregion =================================================================
 
@@ -30,7 +30,6 @@ $ThemePath = Join-Path $ThemeFolder $ThemeName
 
 # oh-my-posh Init
 if (Get-Command oh-my-posh -ErrorAction SilentlyContinue) {
-    $ThemePath = "$Themepath"
     if (Test-Path $ThemePath) {
         oh-my-posh init pwsh --config $ThemePath | Invoke-Expression
     }
@@ -193,11 +192,10 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
 #region    4. Maintenance & Enrichment
 # --------------------------------------------------------------------------
 
-
 function FlowUpdate {
     Write-Host "Updating theme and profile from Gist..." -ForegroundColor Cyan
     New-Item -ItemType Directory -Force -Path "$ThemeFolder" | Out-Null
-    Invoke-WebRequest "$GistBase/jens.omp.json" -OutFile "$ThemePath"
+    Invoke-WebRequest "$GistBase/$ThemeFile" -OutFile "$ThemePath"
 
     $newProfile = (Invoke-WebRequest "$GistBase/Microsoft.PowerShell_profile.ps1").Content
     $newProfile = $newProfile -replace '\$EnableEnrichment\s*=\s*\$(true|false)', "`$EnableEnrichment = `$$EnableEnrichment"

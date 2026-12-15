@@ -5,17 +5,15 @@ param(
     [switch]$Custom
 )
 $ErrorActionPreference = "Stop"
+
 $GistBase = "https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw"
-$ThemeName = "jens.omp.json"
-$ThemeTargetFolder = "$HOME\.poshthemes\"
-$ThemeTargetPath = Join-Path $ThemeTargetFolder $ThemeName
-$localTheme = Join-Path $PSScriptRoot $ThemeName # of @ThemeName ?
-$localProfile = Join-Path $PSScriptRoot "Microsoft.PowerShell_profile.ps1"
+$ThemeFile = "jens.omp.json"
+$ProfileFile = "Microsoft.PowerShell_profile.ps1"
+$ThemeTargetFolder = "$HOME\.poshthemes"
+$ThemeTargetPath = Join-Path $ThemeTargetFolder $ThemeFile
 
 #region Packages
 
-
-# Core packages vs. optional extras
 $corePackages = @(
     @{ Id = "JanDeDobbeleer.OhMyPosh"; Name = "Oh My Posh (Prompt)" },
     @{ Id = "ajeetdsouza.zoxide"; Name = "zoxide (Smart cd)" },
@@ -64,7 +62,7 @@ else {
             $toInstall += $pkg
         }
     }
-    $fontAns = Read-Host "Install Powerline Fonts? [Y/n]"
+    $fontAns = Read-Host "Install CaskaydiaCove Nerd Font? [Y/n]"
     $installFont = ($fontAns -eq "" -or $fontAns -match "^[yY]")
 
     $enrichAns = Read-Host "Enable Enrichment (bonfire command & fastfetch startup)? [Y/n]"
@@ -79,7 +77,7 @@ foreach ($pkg in $toInstall) {
 
 # Optional Nerd Font installation via oh-my-posh
 if ($installFont -and (Get-Command oh-my-posh -ErrorAction SilentlyContinue)) {
-    Write-Host "Installing caskaydiacove NF..." -ForegroundColor Cyan
+    Write-Host "Installing CaskaydiaCove NF..." -ForegroundColor Cyan
     oh-my-posh font install CaskaydiaCove
 }
 
@@ -95,39 +93,37 @@ if ((Get-Command fzf -ErrorAction SilentlyContinue) -or ($toInstall.Id -contains
 
 #region Installation
 
-
-# Save user preferences for the profile to read
-# $config = @{
-#     Enrichment = $enableEnrichment
-# }
-# $config | ConvertTo-Json | Set-Content "$HOME\.config\jens-config.json" # Liever deze standaard loc right? Trouwens niet beter env variable maken of in profile?
-
-# Install Oh my Posh theme
-
-# Ensure the target directory exists
-New-Item -ItemType Directory -Force -Path $ThemeTargetFolder | Out-Null # what if this directory amready exists?
+# Ensure target directories exist (safe if they already exist)
+New-Item -ItemType Directory -Force -Path $ThemeTargetFolder | Out-Null
 New-Item -ItemType Directory -Force -Path (Split-Path $PROFILE) | Out-Null
 
-# Install theme and profile from local files if possible, otherwise download from Gist
-if ($PSScriptRoot -and (Test-Path $localTheme) -and (Test-Path $localProfile)) {
-    Write-Host "Installing Oh My Posh theme..." -ForegroundColor Cyan
+# Check if running from a local folder (ZIP/clone) vs. web (irm | iex)
+$isLocal = $false
+if ($PSScriptRoot) {
+    $localTheme = Join-Path $PSScriptRoot $ThemeFile
+    $localProfile = Join-Path $PSScriptRoot $ProfileFile
+    $isLocal = (Test-Path $localTheme) -and (Test-Path $localProfile)
+}
+
+if ($isLocal) {
+    Write-Host "Installing Oh My Posh theme from local files..." -ForegroundColor Cyan
     Copy-Item $localTheme $ThemeTargetPath -Force
 
-    Write-Host "Installing PowerShell profile..." -ForegroundColor Cyan
-    Copy-Item $localProfile $PROFILE -Force
+    Write-Host "Reading local PowerShell profile..." -ForegroundColor Cyan
+    $profileContent = Get-Content $localProfile -Raw
 }
 else {
-    Write-Host "Installing Oh My Posh theme..." -ForegroundColor Cyan
-    Invoke-WebRequest "$GistBase/$ThemeName" -OutFile $ThemeTargetPath
+    Write-Host "Downloading Oh My Posh theme from Gist..." -ForegroundColor Cyan
+    Invoke-WebRequest "$GistBase/$ThemeFile" -OutFile $ThemeTargetPath
 
-    Write-Host "Installing PowerShell profile..." -ForegroundColor Cyan
-    Invoke-WebRequest "$GistBase/Microsoft.PowerShell_profile.ps1" -OutFile $PROFILE
+    Write-Host "Downloading PowerShell profile from Gist..." -ForegroundColor Cyan
+    $profileContent = (Invoke-WebRequest "$GistBase/$ProfileFile").Content
 }
 
-# Update the profile with user preferences (getting the content from profile here seems redundant)
+# Bake user preferences directly into the profile content before saving
 $profileContent = $profileContent -replace '\$EnableEnrichment\s*=\s*\$(true|false)', "`$EnableEnrichment = `$$enableEnrichment"
-$profileContent = $profileContent -replace '\$GistBase\s*=\s*".*?"', "`$GistBase = `"$gistBase`""
-Set-Content -Path $PROFILE -Value $PROFILE -Encoding UTF8
+$profileContent = $profileContent -replace '\$GistBase\s*=\s*".*?"', "`$GistBase = `"$GistBase`""
+Set-Content -Path $PROFILE -Value $profileContent -Encoding UTF8
 
 #endregion
 
