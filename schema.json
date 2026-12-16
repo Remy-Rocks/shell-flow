@@ -1,6 +1,7 @@
 {
     "$schema": "http://json-schema.org",
-    "title": "shell-flow Configuration",
+    "title": "Shell-Flow Configuration",
+    "description": "Configuratiebestand voor de Shell-Flow PowerShell & Terminal omgeving.",
     "type": "object",
     "required": [
         "version",
@@ -8,34 +9,37 @@
         "features"
     ],
     "properties": {
+        "$schema": {
+            "type": "string",
+            "format": "uri",
+            "description": "URL naar het JSON-schema voor validatie."
+        },
         "version": {
             "type": "string",
-            "description": "Config schema version."
+            "pattern": "^\\d+\\.\\d+\\.\\d+$",
+            "default": "0.2.0",
+            "description": "Huidige configuratieversie in SemVer-formaat (bijv. 0.2.0)."
         },
         "sourceUrl": {
             "type": "string",
             "format": "uri",
-            "description": "Base URL for pulling profile and theme updates."
+            "description": "De basis-URL van de GitHub raw repository voor updates via shellup."
         },
         "features": {
             "type": "object",
+            "description": "Schakel optionele visuele en interactieve functies in of uit.",
+            "required": [
+                "enrichment"
+            ],
             "properties": {
                 "enrichment": {
                     "type": "boolean",
                     "default": true,
-                    "description": "Enable bonfire command and fastfetch startup."
+                    "description": "Schakelt fastfetch bij opstarten en het 'bonfire' commando in."
                 }
-            }
-        },
-        "team": {
-            "type": "object",
-            "description": "Optional team & NAS integration settings.",
-            "properties": {
-                "nasPath": {
-                    "type": "string",
-                    "description": "UNC or synced local path to shared team workflows."
-                }
-            }
+            },
+            "additionalProperties": false
         }
-    }
+    },
+    "additionalProperties": false
 }
