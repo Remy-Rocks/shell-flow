@@ -20,13 +20,18 @@ if (Get-Command dotnet -ErrorAction SilentlyContinue) {
         $dir = "$env:TEMP\csharp-scratch-$(Get-Random)"
         dotnet new console -o $dir | Out-Null
         Set-Location $dir
+        dotnet new sln -n Scratch | Out-Null
+        dotnet sln add (Get-ChildItem *.csproj).FullName | Out-Null
         sln
     }
 }
 
 # Solution Opener
 function sln {
-    $solution = Get-ChildItem -Filter *.sln -Recurse -Depth 2 | Select-Object -First 1
+    $solution = Get-ChildItem -File -Recurse -Depth 2 |
+    Where-Object Extension -in '.sln', '.slnx' |
+    Select-Object -First 1
+    
     if ($solution) {
         Write-Host "Opening $($solution.Name)..." -ForegroundColor Cyan
         Start-Process $solution.FullName

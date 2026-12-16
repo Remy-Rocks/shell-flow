@@ -17,7 +17,7 @@ $Config = if (Test-Path $ConfigPath) {
 else {
     # Fallback when profile is used standalone without install.ps1
     [PSCustomObject]@{
-        sourceUrl = "https://githubusercontent.com<YOUR_USER>/<YOUR_REPO>/main"
+        sourceUrl = "https://raw.githubusercontent.com/<YOUR_USER>/<YOUR_REPO>/main"
         features  = [PSCustomObject]@{
             enrichment = $true
         }

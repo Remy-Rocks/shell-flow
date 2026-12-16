@@ -7,7 +7,7 @@ function port {
 
 # Pull latest theme, profile, and modules from GitHub
 function shellup {
-    Write-Host "Updating Shell-Flow from $RepoBase..." -ForegroundColor Cyan
+    Write-Host "Updating shell-flow from $RepoBase..." -ForegroundColor Cyan
     
     New-Item -ItemType Directory -Force -Path $ThemeFolder, $ModulesDir | Out-Null
     
@@ -18,8 +18,7 @@ function shellup {
         Invoke-WebRequest "$RepoBase/pwsh/modules/$mod" -OutFile (Join-Path $ModulesDir $mod)
     }
 
-    Write-Host "Updated! Reloading profile..." -ForegroundColor Green
-    . $PROFILE
+    Write-Host "Updated! Herstart je terminal (of run '. `$PROFILE')." -ForegroundColor Green
 }
 
 if ($EnableEnrichment) {

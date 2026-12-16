@@ -8,7 +8,7 @@ $ErrorActionPreference = "Stop"
 
 #region Configuration
 
-$RepoBase = "https://githubusercontent.com<YOUR_USER>/<YOUR_REPO>/main"
+$RepoBase = "https://raw.githubusercontent.com/<YOUR_USER>/<YOUR_REPO>/main"
 $SchemaURL = "$RepoBase/schema.json"
 
 $ThemeFile = "shell-flow.omp.json"
@@ -82,6 +82,9 @@ foreach ($pkg in $toInstall) {
     winget install --id $pkg.Id -e --accept-source-agreements --accept-package-agreements
 }
 
+# Update PATH
+$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+            
 # Optional Nerd Font installation via oh-my-posh
 if ($installFont -and (Get-Command oh-my-posh -ErrorAction SilentlyContinue)) {
     Write-Host "Installing CaskaydiaCove NF..." -ForegroundColor Cyan
@@ -119,10 +122,13 @@ if (-not (Test-Path $ConfigPath)) {
 New-Item -ItemType Directory -Force -Path $ThemeTargetFolder, $ModulesDir, (Split-Path $PROFILE) | Out-Null
 
 # Detect local repository execution
-$localTheme = Join-Path $PSScriptRoot ".config\.poshthemes\$ThemeFile"
-$localProfile = Join-Path $PSScriptRoot "pwsh\profile.ps1"
-$localModules = Join-Path $PSScriptRoot "pwsh\modules"
-$isLocal = ($PSScriptRoot) -and (Test-Path $localTheme) -and (Test-Path $localProfile)
+$isLocal = $false
+if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+    $localTheme = Join-Path $PSScriptRoot ".config\.poshthemes\$ThemeFile"
+    $localProfile = Join-Path $PSScriptRoot "pwsh\profile.ps1"
+    $localModules = Join-Path $PSScriptRoot "pwsh\modules"
+    $isLocal = (Test-Path $localTheme) -and (Test-Path $localProfile)
+}
 
 if ($isLocal) {
     Write-Host "Deploying files from local repository..." -ForegroundColor Cyan
