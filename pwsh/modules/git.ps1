@@ -1,4 +1,39 @@
-﻿#NoEnv  ; Recommended for performance and compatibility with future AutoHotkey releases.
-; #Warn  ; Enable warnings to assist with detecting common errors.
-SendMode Input  ; Recommended for new scripts due to its superior speed and reliability.
-SetWorkingDir %A_ScriptDir%  ; Ensures a consistent starting directory.
+﻿# Git Functions
+
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    function gs { git status @args }
+    
+    function ga {
+        if ($args) { git add @args }
+        else { git add . }
+    }
+    
+    function commit { git commit -m "$args" }
+    function push { git push @args }
+    function pull { git pull @args } 
+    function check { git checkout @args }
+    
+    function glog {
+        param(
+            [switch]$s,
+            [Parameter(ValueFromRemainingArguments)]
+            $rest
+        )
+
+        $gitArgs = @('log', '--decorate', '--graph', '--oneline')
+        if ($s) { $gitArgs += '--simplify-by-decoration' }
+
+        git @gitArgs @rest
+    }
+
+    # Branch & Tag Autocomplete for custom functions
+    Register-ArgumentCompleter -CommandName glog, check, push, pull -ScriptBlock {
+        param($wordToComplete, $commandAst, $cursorPosition)
+        
+        git for-each-ref --format="%(refname:short)" refs/heads refs/remotes refs/tags 2>$null |
+        Where-Object { $_ -like "$wordToComplete*" } |
+        ForEach-Object {
+            [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+        }
+    }
+}

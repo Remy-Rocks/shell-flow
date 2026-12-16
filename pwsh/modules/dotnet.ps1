@@ -1,4 +1,37 @@
-﻿#NoEnv  ; Recommended for performance and compatibility with future AutoHotkey releases.
-; #Warn  ; Enable warnings to assist with detecting common errors.
-SendMode Input  ; Recommended for new scripts due to its superior speed and reliability.
-SetWorkingDir %A_ScriptDir%  ; Ensures a consistent starting directory.
+﻿# PowerShell Module for .NET CLI Enhancements
+
+# Native CLI Autocomplete
+if (Get-Command dotnet -ErrorAction SilentlyContinue) {
+    Register-ArgumentCompleter -Native -CommandName dotnet -ScriptBlock {
+        param($wordToComplete, $commandAst, $cursorPosition)
+        dotnet complete --position $cursorPosition "$commandAst" | ForEach-Object {
+            [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+        }
+    }
+
+    # Shortcuts
+    function dr { dotnet run @args }
+    function dw { dotnet watch run @args }
+    function dt { dotnet test @args }
+    function db { dotnet build @args }
+
+    # Temporary C# Sandbox
+    function scratch {
+        $dir = "$env:TEMP\csharp-scratch-$(Get-Random)"
+        dotnet new console -o $dir | Out-Null
+        Set-Location $dir
+        sln
+    }
+}
+
+# Solution Opener
+function sln {
+    $solution = Get-ChildItem -Filter *.sln -Recurse -Depth 2 | Select-Object -First 1
+    if ($solution) {
+        Write-Host "Opening $($solution.Name)..." -ForegroundColor Cyan
+        Start-Process $solution.FullName
+    }
+    else {
+        Write-Host "Geen .sln bestand gevonden in deze map." -ForegroundColor Yellow
+    }
+}

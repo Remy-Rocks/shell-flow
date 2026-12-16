@@ -1,4 +1,35 @@
-﻿#NoEnv  ; Recommended for performance and compatibility with future AutoHotkey releases.
-; #Warn  ; Enable warnings to assist with detecting common errors.
-SendMode Input  ; Recommended for new scripts due to its superior speed and reliability.
-SetWorkingDir %A_ScriptDir%  ; Ensures a consistent starting directory.
+﻿# Check which process is blocking a local port
+function port {
+    param([int]$p)
+    Get-NetTCPConnection -LocalPort $p -ErrorAction SilentlyContinue | 
+    Select-Object LocalPort, State, @{Name = "Process"; Expression = { (Get-Process -Id $_.OwningProcess).ProcessName } }
+}
+
+# Pull latest theme, profile, and modules from GitHub
+function shellup {
+    Write-Host "Updating Shell-Flow from $RepoBase..." -ForegroundColor Cyan
+    
+    New-Item -ItemType Directory -Force -Path $ThemeFolder, $ModulesDir | Out-Null
+    
+    Invoke-WebRequest "$RepoBase/.config/.poshthemes/$ThemeFile" -OutFile $ThemePath
+    Invoke-WebRequest "$RepoBase/pwsh/profile.ps1" -OutFile $PROFILE
+    
+    foreach ($mod in @("dotnet.ps1", "git.ps1", "system.ps1")) {
+        Invoke-WebRequest "$RepoBase/pwsh/modules/$mod" -OutFile (Join-Path $ModulesDir $mod)
+    }
+
+    Write-Host "Updated! Reloading profile..." -ForegroundColor Green
+    . $PROFILE
+}
+
+if ($EnableEnrichment) {
+    function bonfire {
+        Clear-Host
+        Write-Host "`n        (  .      )" -ForegroundColor DarkYellow
+        Write-Host "         )   (    )" -ForegroundColor Yellow
+        Write-Host "        (  🔥  )  )" -ForegroundColor Red
+        Write-Host "       -----------" -ForegroundColor DarkGray
+        Write-Host "    [ BONFIRE LIT ]" -ForegroundColor Yellow
+        Write-Host "   Progress saved. Take a break, Ashen One.`n" -ForegroundColor Cyan
+    }
+}
