@@ -6,11 +6,18 @@ param(
 )
 $ErrorActionPreference = "Stop"
 
+#region Configuration
+
 $GistBase = "https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw"
+$SchemaURL = "https://raw.githubusercontent.com/<YOUR_USER>/<GIST_ID>/main/schema.json"
 $ThemeFile = "jens.omp.json"
 $ProfileFile = "Microsoft.PowerShell_profile.ps1"
 $ThemeTargetFolder = "$HOME\.poshthemes"
 $ThemeTargetPath = Join-Path $ThemeTargetFolder $ThemeFile
+$ConfigDir = "$HOME\.config\shell-flow\"
+$ConfigPath = Join-Path $ConfigDir "config.json"
+
+#endregion
 
 #region Packages
 
@@ -65,7 +72,7 @@ else {
     $fontAns = Read-Host "Install CaskaydiaCove Nerd Font? [Y/n]"
     $installFont = ($fontAns -eq "" -or $fontAns -match "^[yY]")
 
-    $enrichAns = Read-Host "Enable Enrichment (bonfire command & fastfetch startup)? [Y/n]"
+    $enrichAns = Read-Host "Enable Enrichment (fastfetch startup & bonfire command)? [Y/n]"
     $enableEnrichment = ($enrichAns -eq "" -or $enrichAns -match "^[yY]")
 }
 
@@ -93,11 +100,29 @@ if ((Get-Command fzf -ErrorAction SilentlyContinue) -or ($toInstall.Id -contains
 
 #region Installation
 
-# Ensure target directories exist (safe if they already exist)
+# Maak alleen een nieuwe config als die nog niet bestaat
+if (-not (Test-Path $ConfigPath)) {
+    $defaultConfig = @{
+        "schema"  = $SchemaURL
+        version   = "0.1.1"
+        sourceUrl = $GistBase
+        features  = @{
+            enrichment = [bool]$enableEnrichment
+        }
+    }
+
+    # Ensure configuration directory exists
+    New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
+    
+    # Save default configuration to JSON file
+    $defaultConfig | ConvertTo-Json -Depth 3 | Set-Content -Path $ConfigPath -Encoding UTF8
+}
+
+# Ensure target directories exist
 New-Item -ItemType Directory -Force -Path $ThemeTargetFolder | Out-Null
 New-Item -ItemType Directory -Force -Path (Split-Path $PROFILE) | Out-Null
 
-# Check if running from a local folder (ZIP/clone) vs. web (irm | iex)
+# Check if running from a local folder
 $isLocal = $false
 if ($PSScriptRoot) {
     $localTheme = Join-Path $PSScriptRoot $ThemeFile
@@ -109,21 +134,16 @@ if ($isLocal) {
     Write-Host "Installing Oh My Posh theme from local files..." -ForegroundColor Cyan
     Copy-Item $localTheme $ThemeTargetPath -Force
 
-    Write-Host "Reading local PowerShell profile..." -ForegroundColor Cyan
-    $profileContent = Get-Content $localProfile -Raw
+    Write-Host "Installing local PowerShell profile..." -ForegroundColor Cyan
+    Copy-Item $localProfile -Destination $PROFILE -Force
 }
 else {
     Write-Host "Downloading Oh My Posh theme from Gist..." -ForegroundColor Cyan
     Invoke-WebRequest "$GistBase/$ThemeFile" -OutFile $ThemeTargetPath
 
     Write-Host "Downloading PowerShell profile from Gist..." -ForegroundColor Cyan
-    $profileContent = (Invoke-WebRequest "$GistBase/$ProfileFile").Content
+    Invoke-WebRequest "$GistBase/$ProfileFile" -OutFile $PROFILE
 }
-
-# Bake user preferences directly into the profile content before saving
-$profileContent = $profileContent -replace '\$EnableEnrichment\s*=\s*\$(true|false)', "`$EnableEnrichment = `$$enableEnrichment"
-$profileContent = $profileContent -replace '\$GistBase\s*=\s*".*?"', "`$GistBase = `"$GistBase`""
-Set-Content -Path $PROFILE -Value $profileContent -Encoding UTF8
 
 #endregion
 

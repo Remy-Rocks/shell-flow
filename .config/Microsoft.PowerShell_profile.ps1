@@ -1,14 +1,29 @@
 # Microsoft.PowerShell_profile.ps1
 
 # ==========================================================================
-#region    Configuration (Managed by install.ps1)
+#region    Configuration
 # ==========================================================================
 
-$EnableEnrichment = $true
-$GistBase = "https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw"
+$ConfigPath = "$HOME\.config\shell-flow\config.json"
 $ThemeFile = "jens.omp.json"
-$ThemeFolder = "$HOME\.poshthemes\"
+$ThemeFolder = "$HOME\.poshthemes"
 $ThemePath = Join-Path $ThemeFolder $ThemeFile
+
+$Config = if (Test-Path $ConfigPath) {
+    Get-Content $ConfigPath -Raw | ConvertFrom-Json
+}
+else {
+    # Fallback wanneer het profiel los gebruikt wordt zonder install.ps1
+    [PSCustomObject]@{
+        sourceUrl = "https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw"
+        features  = [PSCustomObject]@{
+            enrichment = $true
+        }
+    }
+}
+
+$EnableEnrichment = $Config.features.enrichment
+$GistBase = $Config.sourceUrl
 
 #endregion =================================================================
 
@@ -20,7 +35,7 @@ $ThemePath = Join-Path $ThemeFolder $ThemeFile
 # 2. Autocompletion
 # 3. Aliases & Shortcuts
 # 4. Maintenance & Enrichment
-# 5. STARTUP
+# 5. Startup
 
 #endregion =================================================================
 
@@ -120,7 +135,6 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
 
 # C#.NET
 if (Get-Command dotnet -ErrorAction SilentlyContinue) {
-    # .NET Shortcuts
     function dr { dotnet run @args }
     function dw { dotnet watch run @args }
     function dt { dotnet test @args }
@@ -160,7 +174,6 @@ function port {
 
 # GIT
 if (Get-Command git -ErrorAction SilentlyContinue) {
-    # Snelle GIT shortcuts
     function gs { git status @args }
     function ga {
         if ($args) { git add @args }
@@ -192,26 +205,15 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
 #region    4. Maintenance & Enrichment
 # --------------------------------------------------------------------------
 
-function FlowUpdate {
-    Write-Host "Updating theme and profile from Gist..." -ForegroundColor Cyan
-    New-Item -ItemType Directory -Force -Path "$ThemeFolder" | Out-Null
-    Invoke-WebRequest "$GistBase/$ThemeFile" -OutFile "$ThemePath"
-
-    $newProfile = (Invoke-WebRequest "$GistBase/Microsoft.PowerShell_profile.ps1").Content
-    $newProfile = $newProfile -replace '\$EnableEnrichment\s*=\s*\$(true|false)', "`$EnableEnrichment = `$$EnableEnrichment"
-    $newProfile = $newProfile -replace '\$GistBase\s*=\s*".*?"', "`$GistBase = `"$GistBase`""
-    Set-Content -Path $PROFILE -Value $newProfile -Encoding UTF8
+function shellup {
+    Write-Host "Updating theme and profile from $GistBase..." -ForegroundColor Cyan
+    New-Item -ItemType Directory -Force -Path $ThemeFolder | Out-Null
+    Invoke-WebRequest "$GistBase/$ThemeFile" -OutFile $ThemePath
+    Invoke-WebRequest "$GistBase/Microsoft.PowerShell_profile.ps1" -OutFile $PROFILE
 
     Write-Host "Updated! Reloading profile..." -ForegroundColor Green
     . $PROFILE
 }
-
-# $jensConfig = if (Test-Path "$HOME\.config\jens-config.json") {
-#     Get-Content "$HOME\.config\jens-config.json" | ConvertFrom-Json
-# }
-# else {
-#     [PSCustomObject]@{ Enrichment = $true } # hoe wordt dit dan doorgegeven/gebruikt? 
-# }
 
 if ($EnableEnrichment) {
     function bonfire {
@@ -227,14 +229,15 @@ if ($EnableEnrichment) {
 
 #endregion -----------------------------------------------------------------
 
-
 # --------------------------------------------------------------------------
-#region    5. STARTUP
+#region    5. Startup
 # --------------------------------------------------------------------------
 
 if (Get-Command fastfetch -ErrorAction SilentlyContinue) {
     Set-Alias ff fastfetch
-    fastfetch
+    if ($EnableEnrichment) {
+        fastfetch
+    }
 }
 
 #endregion -----------------------------------------------------------------

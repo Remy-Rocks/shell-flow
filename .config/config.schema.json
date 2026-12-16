@@ -1,0 +1,41 @@
+{
+    "$schema": "http://json-schema.org",
+    "title": "shell-flow Configuration",
+    "type": "object",
+    "required": [
+        "version",
+        "sourceUrl",
+        "features"
+    ],
+    "properties": {
+        "version": {
+            "type": "string",
+            "description": "Config schema version."
+        },
+        "sourceUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Base URL for pulling profile and theme updates."
+        },
+        "features": {
+            "type": "object",
+            "properties": {
+                "enrichment": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Enable bonfire command and fastfetch startup."
+                }
+            }
+        },
+        "team": {
+            "type": "object",
+            "description": "Optional team & NAS integration settings.",
+            "properties": {
+                "nasPath": {
+                    "type": "string",
+                    "description": "UNC or synced local path to shared team workflows."
+                }
+            }
+        }
+    }
+}
