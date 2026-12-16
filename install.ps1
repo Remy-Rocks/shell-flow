@@ -10,8 +10,8 @@ $ErrorActionPreference = "Stop"
 
 $GistBase = "https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw"
 $SchemaURL = "https://raw.githubusercontent.com/<YOUR_USER>/<GIST_ID>/main/schema.json"
-$ThemeFile = "jens.omp.json"
-$ProfileFile = "Microsoft.PowerShell_profile.ps1"
+$ThemeFile = "shell-flow.omp.json"
+$ProfileFile = "profile.ps1"
 $ThemeTargetFolder = "$HOME\.poshthemes"
 $ThemeTargetPath = Join-Path $ThemeTargetFolder $ThemeFile
 $ConfigDir = "$HOME\.config\shell-flow\"

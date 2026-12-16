@@ -5,7 +5,7 @@
 # ==========================================================================
 
 $ConfigPath = "$HOME\.config\shell-flow\config.json"
-$ThemeFile = "jens.omp.json"
+$ThemeFile = "shell-flow.omp.json"
 $ThemeFolder = "$HOME\.poshthemes"
 $ThemePath = Join-Path $ThemeFolder $ThemeFile
 
