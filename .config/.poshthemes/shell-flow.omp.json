@@ -10,7 +10,7 @@
           "background": "#575656",
           "foreground": "#D6DEEB",
           "leading_diamond": "\ue0b2",
-          "properties": {
+          "options": {
             "alpine": "\uf300",
             "arch": "\uf303",
             "centos": "\uf304",
@@ -67,7 +67,7 @@
           "type": "python",
           "style": "powerline",
           "powerline_symbol": "\ue0b0",
-          "properties": {
+          "options": {
             "display_mode": "context"
           },
           "foreground": "#011627",
@@ -100,12 +100,8 @@
           ],
           "foreground": "#011627",
           "powerline_symbol": "\ue0b0",
-          "properties": {
-            "branch_icon": "\ue725 ",
-            "fetch_stash_count": true,
-            "fetch_status": true,
-            "fetch_upstream_icon": true,
-            "fetch_worktree_count": true
+          "options": {
+            "branch_icon": "\ue725 "
           },
           "style": "powerline",
           "template": " {{ .UpstreamIcon }}{{ .HEAD }}{{if .BranchStatus }} {{ .BranchStatus }}{{ end }}{{ if .Working.Changed }} \uf459 {{ .Working.String }}{{ end }}{{ if and (.Working.Changed) (.Staging.Changed) }} |{{ end }}{{ if .Staging.Changed }}<#CAEBE1> \uf00c {{ .Staging.String }}</>{{ end }}{{ if gt .StashCount 0 }} \ueb4b {{ .StashCount }}{{ end }} ",
@@ -141,7 +137,7 @@
             "{{ if gt .Code 0 }}#D6DEEB{{ end }}"
           ],
           "leading_diamond": "\ue0b6",
-          "properties": {
+          "options": {
             "always_enabled": true
           },
           "style": "diamond",
@@ -151,7 +147,7 @@
         {
           "background": "#575656",
           "foreground": "#D6DEEB",
-          "properties": {
+          "options": {
             "style": "roundrock",
             "threshold": 0
           },
@@ -175,7 +171,7 @@
         },
         {
           "foreground": "#F2D3B6",
-          "properties": {
+          "options": {
             "time_format": "<#D6DEEB>\ue641 15:04:05</> <#79DFE1>|</> \uf073 2 Jan, Monday"
           },
           "style": "plain",
@@ -185,7 +181,7 @@
         {
           "foreground": "#B6D6F2",
           "leading_diamond": "<#00C7FC> \uf07b </><#B6D6F2> in </>",
-          "properties": {
+          "options": {
             "folder_icon": "..",
             "folder_separator_icon": " \uf061 ",
             "home_icon": "\ueb06 ",
@@ -214,7 +210,7 @@
           "foreground_templates": [
             "{{ if gt .Code 0 }}#F7768E{{ end }}"
           ],
-          "properties": {
+          "options": {
             "always_enabled": true
           },
           "style": "plain",
