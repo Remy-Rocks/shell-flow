@@ -8,13 +8,15 @@ $ErrorActionPreference = "Stop"
 
 #region Configuration
 
-$GistBase = "https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw"
-$SchemaURL = "https://raw.githubusercontent.com/<YOUR_USER>/<GIST_ID>/main/schema.json"
+$RepoBase = "https://githubusercontent.com<YOUR_USER>/<YOUR_REPO>/main"
+$SchemaURL = "$RepoBase/schema.json"
+
 $ThemeFile = "shell-flow.omp.json"
-$ProfileFile = "profile.ps1"
 $ThemeTargetFolder = "$HOME\.poshthemes"
 $ThemeTargetPath = Join-Path $ThemeTargetFolder $ThemeFile
-$ConfigDir = "$HOME\.config\shell-flow\"
+
+$ConfigDir = "$HOME\.config\shell-flow"
+$ModulesDir = Join-Path $ConfigDir "modules"
 $ConfigPath = Join-Path $ConfigDir "config.json"
 
 #endregion
@@ -65,9 +67,7 @@ elseif ($Minimal) {
 else {
     foreach ($pkg in ($corePackages + $extraPackages)) {
         $ans = Read-Host "Install $($pkg.Name)? [Y/n]"
-        if ($ans -eq "" -or $ans -match "^[yY]") {
-            $toInstall += $pkg
-        }
+        if ($ans -eq "" -or $ans -match "^[yY]") { $toInstall += $pkg }
     }
     $fontAns = Read-Host "Install CaskaydiaCove Nerd Font? [Y/n]"
     $installFont = ($fontAns -eq "" -or $fontAns -match "^[yY]")
@@ -100,49 +100,55 @@ if ((Get-Command fzf -ErrorAction SilentlyContinue) -or ($toInstall.Id -contains
 
 #region Installation
 
-# Maak alleen een nieuwe config als die nog niet bestaat
+# Generate config.json if it doesn't exist
 if (-not (Test-Path $ConfigPath)) {
     $defaultConfig = @{
-        "schema"  = $SchemaURL
-        version   = "0.1.1"
-        sourceUrl = $GistBase
-        features  = @{
+        "`$schema" = $SchemaURL
+        version    = "0.2.0"
+        sourceUrl  = $RepoBase
+        features   = @{
             enrichment = [bool]$enableEnrichment
         }
     }
 
-    # Ensure configuration directory exists
     New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
-    
-    # Save default configuration to JSON file
     $defaultConfig | ConvertTo-Json -Depth 3 | Set-Content -Path $ConfigPath -Encoding UTF8
 }
 
 # Ensure target directories exist
-New-Item -ItemType Directory -Force -Path $ThemeTargetFolder | Out-Null
-New-Item -ItemType Directory -Force -Path (Split-Path $PROFILE) | Out-Null
+New-Item -ItemType Directory -Force -Path $ThemeTargetFolder, $ModulesDir, (Split-Path $PROFILE) | Out-Null
 
-# Check if running from a local folder
-$isLocal = $false
-if ($PSScriptRoot) {
-    $localTheme = Join-Path $PSScriptRoot $ThemeFile
-    $localProfile = Join-Path $PSScriptRoot $ProfileFile
-    $isLocal = (Test-Path $localTheme) -and (Test-Path $localProfile)
-}
+# Detect local repository execution
+$localTheme = Join-Path $PSScriptRoot ".config\.poshthemes\$ThemeFile"
+$localProfile = Join-Path $PSScriptRoot "pwsh\profile.ps1"
+$localModules = Join-Path $PSScriptRoot "pwsh\modules"
+$isLocal = ($PSScriptRoot) -and (Test-Path $localTheme) -and (Test-Path $localProfile)
 
 if ($isLocal) {
-    Write-Host "Installing Oh My Posh theme from local files..." -ForegroundColor Cyan
-    Copy-Item $localTheme $ThemeTargetPath -Force
-
-    Write-Host "Installing local PowerShell profile..." -ForegroundColor Cyan
+    Write-Host "Deploying files from local repository..." -ForegroundColor Cyan
+    Copy-Item $localTheme -Destination $ThemeTargetPath -Force
     Copy-Item $localProfile -Destination $PROFILE -Force
+    Copy-Item "$localModules\*.ps1" -Destination $ModulesDir -Force
+
+    # Deploy Fastfetch & Git configs if present
+    $localFastfetch = Join-Path $PSScriptRoot ".config\fastfetch"
+    if (Test-Path $localFastfetch) {
+        Copy-Item $localFastfetch -Destination "$HOME\.config\" -Recurse -Force
+    }
+
+    $localGit = Join-Path $PSScriptRoot ".config\git"
+    if (Test-Path $localGit) {
+        Copy-Item $localGit -Destination "$HOME\.config\" -Recurse -Force
+    }
 }
 else {
-    Write-Host "Downloading Oh My Posh theme from Gist..." -ForegroundColor Cyan
-    Invoke-WebRequest "$GistBase/$ThemeFile" -OutFile $ThemeTargetPath
+    Write-Host "Downloading files from GitHub..." -ForegroundColor Cyan
+    Invoke-WebRequest "$RepoBase/.config/.poshthemes/$ThemeFile" -OutFile $ThemeTargetPath
+    Invoke-WebRequest "$RepoBase/pwsh/profile.ps1" -OutFile $PROFILE
 
-    Write-Host "Downloading PowerShell profile from Gist..." -ForegroundColor Cyan
-    Invoke-WebRequest "$GistBase/$ProfileFile" -OutFile $PROFILE
+    foreach ($mod in @("dotnet.ps1", "git.ps1", "system.ps1")) {
+        Invoke-WebRequest "$RepoBase/pwsh/modules/$mod" -OutFile (Join-Path $ModulesDir $mod)
+    }
 }
 
 #endregion

@@ -1,52 +1,120 @@
-# shell-flow
+# 🌊 Shell-Flow
 
-A modular, extensible PowerShell 7 environment styled around **Tokyo Night**, built as a lightweight bridge between local developer ergonomics, shared team workflows, and `.NET` / `Git` conventions.
+Een moderne, modulaire en snelle Windows Terminal & PowerShell setup, vormgegeven met een **Tokyo Night** kleurenpalet, custom shaders en handige shortcuts voor .NET en Git.
 
-## Quick Install
+---
 
-### Interactive Mode (Choose Full, Minimal, or Custom)
+## ✨ Features
 
-```powershell
-irm https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw/install.ps1 | iex
+- **Prompt & Styling:** [Oh My Posh](https://ohmyposh.dev) met een custom `shell-flow.omp.json` thema en `CaskaydiaCove Nerd Font`.
+- **Windows Terminal:** Inclusief custom settings en een _Dark Souls_ geïnspireerde shader (`irithyll_snow.hlsl`).
+- **Modulaire PowerShell:** Snel ladend profiel (`profile.ps1`) opgesplitst in overzichtelijke modules (`dotnet`, `git`, `system`).
+- **Moderne CLI-vervangers:**
+  - `zoxide` (`z`) voor slim navigeren tussen mappen.
+  - `eza` (`ls`) voor overzichtelijke mappenstructuren met iconen en Git-status.
+  - `bat` (`cat`) voor syntax-highlighted bestandweergave.
+  - `fzf` + `PSFzf` (`Ctrl+T`, `Ctrl+R`) voor razendsnel zoeken in bestanden en geschiedenis.
+  - `fastfetch` (`ff`) voor systeeminformatie bij het opstarten.
+
+---
+
+## 📂 Structuur
+
+```text
+.
+├── install.ps1                 # Bootstrapper & installer (via winget)
+├── schema.json                 # JSON schema voor validatie van config.json
+├── .config/
+│   ├── .poshthemes/            # Oh My Posh thema & HLSL shaders
+│   ├── fastfetch/              # Fastfetch configuratie & custom logo's
+│   ├── git/                    # Modulaire Git-configuratie (.personal / .howest)
+│   └── terminal/               # Windows Terminal instellingen
+└── pwsh/
+    ├── profile.ps1             # Hoofdprofiel voor PowerShell
+    └── modules/
+        ├── dotnet.ps1          # .NET CLI shortcuts & solution opener
+        ├── git.ps1             # Git aliases, graph logs & autocomplete
+        └── system.ps1          # Poort-checker, updater (shellup) & enrichment
 ```
 
-### Unattended Flags
+---
+
+## 🚀 Installatie
+
+### Optie 1: Vanuit een lokale clone (Aanbevolen)
+
+Clone de repository en voer het installatiescript uit in PowerShell:
 
 ```powershell
-# Full Basekit (all CLI tools, CaskaydiaCove Nerd Font & enrichment)
-& ([scriptblock]::Create((irm https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw/install.ps1))) -Full
-
-# Minimal (Core CLI tools only, no enrichment)
-& ([scriptblock]::Create((irm https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw/install.ps1))) -Minimal
+git clone https://github.com<YOUR_USER>/<YOUR_REPO>.git
+cd <YOUR_REPO>
+.\install.ps1
 ```
 
-> **Font Setup:** Set your Windows Terminal font to **CaskaydiaCove Nerd Font** (`Settings > Profiles > Defaults > Appearance > Font face`) so icons in `oh-my-posh` and `eza` render properly.
+### Optie 2: Direct via PowerShell (Remote)
 
-## Configuration
+```powershell
+irm https://githubusercontent.com<YOUR_USER>/<YOUR_REPO>/main/install.ps1 | iex
+```
 
-User preferences are stored locally in `~/.config/shell-flow/config.json` and are **never overwritten** during updates:
+Je kunt tijdens de installatie kiezen uit drie profielen (of direct meegeven als flag: `-Full`, `-Minimal`, `-Custom`):
+
+1. **Full Basekit:** Installeert alle CLI-tools, Nerd Font, Fastfetch en enrichment features.
+2. **Minimal:** Installeert enkel de core CLI-tools zonder opstart-animaties of extra's.
+3. **Custom:** Kies handmatig welke onderdelen je wilt installeren.
+
+Herlaad na de installatie je profiel:
+
+```powershell
+. \$PROFILE
+```
+
+---
+
+## ⌨️ Shortcuts & Aliases
+
+### 🛠️ System & Maintenance
+
+| Commando        | Beschrijving                                                                                   |
+| :-------------- | :--------------------------------------------------------------------------------------------- |
+| `shellup`       | Haalt de laatste versie van het thema, profiel en modules op van GitHub en herlaadt je sessie. |
+| `port <nummer>` | Toont welk proces een specifieke lokale TCP-poort bezet houdt.                                 |
+| `ff`            | Alias voor `fastfetch`.                                                                        |
+| `bonfire`       | Maakt het scherm schoon en toont een _Bonfire Lit_ melding _(enkel actief bij enrichment)_.    |
+
+### 🔷 C# / .NET (`dotnet.ps1`)
+
+| Commando    | Beschrijving                                                                               |
+| :---------- | :----------------------------------------------------------------------------------------- |
+| `dr` / `dw` | `dotnet run` / `dotnet watch run`                                                          |
+| `dt` / `db` | `dotnet test` / `dotnet build`                                                             |
+| `sln`       | Zoekt het eerste `.sln`-bestand (tot 2 mappen diep) en opent het in Visual Studio / Rider. |
+| `scratch`   | Maakt een tijdelijk C# console-project aan in `%TEMP%` en opent direct de solution.        |
+
+### 🌿 Git (`git.ps1`)
+
+| Commando           | Beschrijving                                                                                          |
+| :----------------- | :---------------------------------------------------------------------------------------------------- |
+| `gs`               | `git status`                                                                                          |
+| `ga [pad]`         | `git add` (voegt zonder argumenten alles toe via `git add .`).                                        |
+| `commit <bericht>` | `git commit -m "<bericht>"`                                                                           |
+| `push` / `pull`    | `git push` / `git pull` _(inclusief branch/tag autocomplete)_                                         |
+| `check <branch>`   | `git checkout` _(inclusief branch/tag autocomplete)_                                                  |
+| `glog [-s]`        | Overzichtelijke commit-graph (`--oneline --graph --decorate`). Gebruik `-s` voor enkel branches/tags. |
+
+---
+
+## ⚙️ Configuratie
+
+Tijdens de installatie wordt er een configuratiebestand aangemaakt op `~/.config/shell-flow/config.json`. Hiermee kun je opties aan- of uitzetten zonder je profiel te hoeven bewerken:
 
 ```json
 {
-  "\$schema": "https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw/schema.json",
-  "version": "0.1.1",
-  "sourceUrl": "https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw",
+  "\$schema": "https://githubusercontent.com<YOUR_USER>/<YOUR_REPO>/main/schema.json",
+  "version": "0.2.0",
+  "sourceUrl": "https://githubusercontent.com<YOUR_USER>/<YOUR_REPO>/main",
   "features": {
     "enrichment": true
   }
 }
 ```
-
-## Shortcuts & Workflows
-
-| Category         | Command / Key                                 | Description                                                               |
-| :--------------- | :-------------------------------------------- | :------------------------------------------------------------------------ |
-| **Navigation**   | `z <folder>`                                  | Smart directory jumping (`zoxide`)                                        |
-| **Files**        | `ls` / `cat`                                  | Modern file listing (`eza`) & syntax-highlighted output (`bat`)           |
-| **Fuzzy Finder** | `Ctrl+t` / `Ctrl+r`                           | Fuzzy file finder & command history search (`fzf` + `PSFzf`)              |
-| **Git**          | `glog [-s] [-5]`                              | Visual branch graph (`-s` simplifies to branches/tags, `-5` limits count) |
-| **Git**          | `gs`, `ga`, `commit`, `check`, `push`, `pull` | Git shortcuts with branch & tag Tab-completion                            |
-| **.NET**         | `dr`, `dw`, `dt`, `db`                        | `dotnet run`, `watch run`, `test`, and `build`                            |
-| **.NET**         | `sln` / `scratch`                             | Open nearest `.sln` file or spin up a temporary C# console sandbox        |
-| **System**       | `port <number>`                               | Inspect which process is occupying a local TCP port                       |
-| **Maintenance**  | `shellup`                                     | Pull the latest theme and profile from `sourceUrl`                        |

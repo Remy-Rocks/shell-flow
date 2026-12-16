@@ -1,10 +1,12 @@
-# Microsoft.PowerShell_profile.ps1
+Profile.ps1
 
 # ==========================================================================
 #region    Configuration
 # ==========================================================================
 
-$ConfigPath = "$HOME\.config\shell-flow\config.json"
+$ShellFlowDir = "$HOME\.config\shell-flow"
+$ConfigPath = Join-Path $ShellFlowDir "config.json"
+$ModulesDir = Join-Path $ShellFlowDir "modules"
 $ThemeFile = "shell-flow.omp.json"
 $ThemeFolder = "$HOME\.poshthemes"
 $ThemePath = Join-Path $ThemeFolder $ThemeFile
@@ -13,9 +15,9 @@ $Config = if (Test-Path $ConfigPath) {
     Get-Content $ConfigPath -Raw | ConvertFrom-Json
 }
 else {
-    # Fallback wanneer het profiel los gebruikt wordt zonder install.ps1
+    # Fallback when profile is used standalone without install.ps1
     [PSCustomObject]@{
-        sourceUrl = "https://githubusercontent.com<YOUR_USER>/<GIST_ID>/raw"
+        sourceUrl = "https://githubusercontent.com<YOUR_USER>/<YOUR_REPO>/main"
         features  = [PSCustomObject]@{
             enrichment = $true
         }
@@ -23,27 +25,15 @@ else {
 }
 
 $EnableEnrichment = $Config.features.enrichment
-$GistBase = $Config.sourceUrl
-
-#endregion =================================================================
-
-# ==========================================================================
-#region    Table of Contents
-# ==========================================================================
-
-# 1. Modules & Plugins
-# 2. Autocompletion
-# 3. Aliases & Shortcuts
-# 4. Maintenance & Enrichment
-# 5. Startup
+$RepoBase = $Config.sourceUrl
 
 #endregion =================================================================
 
 # --------------------------------------------------------------------------
-#region    1. Modules & Plugins
+#region    1. Prompt & CLI Plugins
 # --------------------------------------------------------------------------
 
-# oh-my-posh Init
+# Oh My Posh Init
 if (Get-Command oh-my-posh -ErrorAction SilentlyContinue) {
     if (Test-Path $ThemePath) {
         oh-my-posh init pwsh --config $ThemePath | Invoke-Expression
@@ -53,23 +43,23 @@ if (Get-Command oh-my-posh -ErrorAction SilentlyContinue) {
     }
 }
 
-# Smart 'z' folder jumping (replaces cd)
+# Smart 'z' folder jumping
 if (Get-Command zoxide -ErrorAction SilentlyContinue) {
     Invoke-Expression (& { (zoxide init powershell | Out-String) })
 }
 
-# Modern 'ls' with icons and Git status (replaces default ls)
+# Modern 'ls' with icons and Git status
 if (Get-Command eza -ErrorAction SilentlyContinue) {
     function Get-ChildItemPretty { eza --icons --group-directories-first @args }
     Set-Alias -Name ls -Value Get-ChildItemPretty -Option AllScope
 }
 
-# Syntax-highlighted 'cat' using bat
+# Syntax-highlighted 'cat'
 if (Get-Command bat -ErrorAction SilentlyContinue) {
     Set-Alias -Name cat -Value bat -Option AllScope
 }
 
-# Fuzzy Finder (fzf) default options for colors
+# Fuzzy Finder (fzf) Tokyo Night theme & keybindings
 if (Get-Command fzf -ErrorAction SilentlyContinue) {
     $env:FZF_DEFAULT_OPTS = "--color=bg+:#283457,bg:#1A1B26,spinner:#7DCFFF,hl:#7AA2F7,fg:#C0CAF5,header:#565F89,info:#BB9AF7,pointer:#7DCFFF,marker:#9ECE6A,fg+:#C0CAF5,prompt:#7AA2F7,hl+:#7DCFFF"
     if (Import-Module PSFzf -PassThru -ErrorAction SilentlyContinue) {
@@ -80,17 +70,15 @@ if (Get-Command fzf -ErrorAction SilentlyContinue) {
 #endregion -----------------------------------------------------------------
 
 # --------------------------------------------------------------------------
-#region    2. Autocompletion
+#region    2. PSReadLine & Autocompletion
 # --------------------------------------------------------------------------
 
-# Smart History Autocomplete
 Set-PSReadLineOption -PredictionSource HistoryAndPlugin
 Set-PSReadLineOption -PredictionViewStyle InlineView
 Set-PSReadLineKeyHandler -Key Tab -Function Complete
 Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward
 Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
 
-# Match Typed Command Colors to Tokyo Night
 Set-PSReadLineOption -Colors @{
     Command          = '#7AA2F7' # Soft Blue
     Parameter        = '#BB9AF7' # Lavender
@@ -103,134 +91,22 @@ Set-PSReadLineOption -Colors @{
     InlinePrediction = '#414868' # Subtle Autocomplete Ghost Text
 }
 
-# Enable dotnet CLI Autocomplete
-if (Get-Command dotnet -ErrorAction SilentlyContinue) {
-    Register-ArgumentCompleter -Native -CommandName dotnet -ScriptBlock {
-        param($wordToComplete, $commandAst, $cursorPosition)
-        dotnet complete --position $cursorPosition "$commandAst" | ForEach-Object {
-            [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
-        }
-    }
-}
+#endregion -----------------------------------------------------------------
 
-# Enable Git Branch & Tag Autocomplete
-if (Get-Command git -ErrorAction SilentlyContinue) {
-    Register-ArgumentCompleter -CommandName glog, check, push, pull -ScriptBlock {
-        param($wordToComplete, $commandAst, $cursorPosition)
-        
-        # Ask Git for all local/remote branches and tags
-        git for-each-ref --format="%(refname:short)" refs/heads refs/remotes refs/tags 2>$null |
-        Where-Object { $_ -like "$wordToComplete*" } |
-        ForEach-Object {
-            [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
-        }
+# --------------------------------------------------------------------------
+#region    3. Load Custom Modules
+# --------------------------------------------------------------------------
+
+if (Test-Path $ModulesDir) {
+    Get-ChildItem -Path $ModulesDir -Filter "*.ps1" | ForEach-Object {
+        . $_.FullName
     }
 }
 
 #endregion -----------------------------------------------------------------
 
 # --------------------------------------------------------------------------
-#region    3. Aliases & Shortcuts
-# --------------------------------------------------------------------------
-
-# C#.NET
-if (Get-Command dotnet -ErrorAction SilentlyContinue) {
-    function dr { dotnet run @args }
-    function dw { dotnet watch run @args }
-    function dt { dotnet test @args }
-    function db { dotnet build @args }
-
-    # Entity Framework Core Shortcuts
-    # function efadd { param($name) dotnet ef migrations add $name }
-    # function efup { dotnet ef database update }
-
-    # Tijdelijke C# Sandbox
-    function scratch {
-        $dir = "$env:TEMP\csharp-scratch-$(Get-Random)"
-        dotnet new console -o $dir | Out-Null
-        Set-Location $dir
-        sln
-    }
-}
-
-# Solution Opener
-function sln {
-    $solution = Get-ChildItem -Filter *.sln -Recurse -Depth 2 | Select-Object -First 1
-    if ($solution) {
-        Write-Host "Opening $($solution.Name)..." -ForegroundColor Cyan
-        Start-Process $solution.FullName
-    }
-    else {
-        Write-Host "Geen .sln bestand gevonden in deze map." -ForegroundColor Yellow
-    }
-}
-
-# Welke app blokkeert mijn poort?
-function port {
-    param([int]$p)
-    Get-NetTCPConnection -LocalPort $p -ErrorAction SilentlyContinue | 
-    Select-Object LocalPort, State, @{Name = "Process"; Expression = { (Get-Process -Id $_.OwningProcess).ProcessName } }
-}
-
-# GIT
-if (Get-Command git -ErrorAction SilentlyContinue) {
-    function gs { git status @args }
-    function ga {
-        if ($args) { git add @args }
-        else { git add . }
-    }
-    function commit { git commit -m "$args" }
-    function push { git push @args }
-    function pull { git pull @args } 
-    function check { git checkout @args }
-    function glog {
-        param(
-            [switch]$s,
-            [Parameter(ValueFromRemainingArguments)]
-            $rest
-        )
-
-        $gitArgs = @('log', '--decorate', '--graph', '--oneline')
-        if ($s) { $gitArgs += '--simplify-by-decoration' }
-
-        git @gitArgs @rest
-    }
-}
-
-# if (Get-Command lazygit -ErrorAction SilentlyContinue) { Set-Alias -Name lg -Value lazygit }
-
-#endregion -----------------------------------------------------------------
-
-# --------------------------------------------------------------------------
-#region    4. Maintenance & Enrichment
-# --------------------------------------------------------------------------
-
-function shellup {
-    Write-Host "Updating theme and profile from $GistBase..." -ForegroundColor Cyan
-    New-Item -ItemType Directory -Force -Path $ThemeFolder | Out-Null
-    Invoke-WebRequest "$GistBase/$ThemeFile" -OutFile $ThemePath
-    Invoke-WebRequest "$GistBase/Microsoft.PowerShell_profile.ps1" -OutFile $PROFILE
-
-    Write-Host "Updated! Reloading profile..." -ForegroundColor Green
-    . $PROFILE
-}
-
-if ($EnableEnrichment) {
-    function bonfire {
-        Clear-Host
-        Write-Host "`n        (  .      )" -ForegroundColor DarkYellow
-        Write-Host "         )   (    )" -ForegroundColor Yellow
-        Write-Host "        (  🔥  )  )" -ForegroundColor Red
-        Write-Host "       -----------" -ForegroundColor DarkGray
-        Write-Host "    [ BONFIRE LIT ]" -ForegroundColor Yellow
-        Write-Host "   Progress saved. Take a break, Ashen One.`n" -ForegroundColor Cyan
-    }
-}
-
-#endregion -----------------------------------------------------------------
-
-# --------------------------------------------------------------------------
-#region    5. Startup
+#region    4. Startup
 # --------------------------------------------------------------------------
 
 if (Get-Command fastfetch -ErrorAction SilentlyContinue) {
