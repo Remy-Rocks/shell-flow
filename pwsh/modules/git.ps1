@@ -26,9 +26,9 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
         git @gitArgs @rest
     }
 
-    # Branch & Tag Autocomplete for custom functions
+    # PowerShell Function Completer (5 parameters vereist voor functies, zonder -Native)
     Register-ArgumentCompleter -CommandName glog, check, push, pull -ScriptBlock {
-        param($wordToComplete, $commandAst, $cursorPosition)
+        param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
         
         git for-each-ref --format="%(refname:short)" refs/heads refs/remotes refs/tags 2>$null |
         Where-Object { $_ -like "$wordToComplete*" } |

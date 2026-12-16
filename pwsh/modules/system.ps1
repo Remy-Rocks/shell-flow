@@ -7,18 +7,49 @@ function port {
 
 # Pull latest theme, profile, and modules from GitHub
 function shellup {
-    Write-Host "Updating shell-flow from $RepoBase..." -ForegroundColor Cyan
+    Write-Host "Downloading updates from $RepoBase..." -ForegroundColor Cyan
     
-    New-Item -ItemType Directory -Force -Path $ThemeFolder, $ModulesDir | Out-Null
-    
-    Invoke-WebRequest "$RepoBase/.config/.poshthemes/$ThemeFile" -OutFile $ThemePath
-    Invoke-WebRequest "$RepoBase/pwsh/profile.ps1" -OutFile $PROFILE
-    
-    foreach ($mod in @("dotnet.ps1", "git.ps1", "system.ps1")) {
-        Invoke-WebRequest "$RepoBase/pwsh/modules/$mod" -OutFile (Join-Path $ModulesDir $mod)
-    }
+    $tempDir = Join-Path $env:TEMP "shell-flow-update-$(Get-Random)"
+    New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
 
-    Write-Host "Updated! Herstart je terminal (of run '. `$PROFILE')." -ForegroundColor Green
+    try {
+        $downloads = @(
+            @{ Url = "$RepoBase/.config/.poshthemes/$ThemeFile"; Dest = $ThemePath; Temp = "$tempDir\$ThemeFile" },
+            @{ Url = "$RepoBase/pwsh/profile.ps1"; Dest = $PROFILE; Temp = "$tempDir\profile.ps1" },
+            @{ Url = "$RepoBase/pwsh/modules/dotnet.ps1"; Dest = "$ModulesDir\dotnet.ps1"; Temp = "$tempDir\dotnet.ps1" },
+            @{ Url = "$RepoBase/pwsh/modules/git.ps1"; Dest = "$ModulesDir\git.ps1"; Temp = "$tempDir\git.ps1" },
+            @{ Url = "$RepoBase/pwsh/modules/system.ps1"; Dest = "$ModulesDir\system.ps1"; Temp = "$tempDir\system.ps1" }
+        )
+
+        # Stap 1: Download alles eerst naar temp met ErrorAction Stop
+        foreach ($item in $downloads) {
+            Invoke-WebRequest -Uri $item.Url -OutFile $item.Temp -ErrorAction Stop
+        }
+
+        # Stap 2: Backup het huidige profiel voordat we overschrijven
+        if (Test-Path $PROFILE) {
+            $backupPath = "$PROFILE.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+            Copy-Item -Path $PROFILE -Destination $backupPath -Force
+            Write-Host "Backup van huidig profiel opgeslagen op: $backupPath" -ForegroundColor DarkGray
+        }
+
+        # Stap 3: Zorg dat doelmappen bestaan en verplaats alle nieuwe bestanden
+        New-Item -ItemType Directory -Force -Path $ThemeFolder, $ModulesDir, (Split-Path $PROFILE) | Out-Null
+        foreach ($item in $downloads) {
+            Copy-Item -Path $item.Temp -Destination $item.Dest -Force
+        }
+
+        Write-Host "Update geslaagd! Herstart je terminal om de wijzigingen toe te passen." -ForegroundColor Green
+    }
+    catch {
+        Write-Host "Update afgebroken: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "Je huidige bestanden zijn ongewijzigd gebleven." -ForegroundColor Yellow
+    }
+    finally {
+        if (Test-Path $tempDir) {
+            Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 if ($EnableEnrichment) {

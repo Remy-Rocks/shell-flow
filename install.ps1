@@ -19,6 +19,10 @@ $ConfigDir = "$HOME\.config\shell-flow"
 $ModulesDir = Join-Path $ConfigDir "modules"
 $ConfigPath = Join-Path $ConfigDir "config.json"
 
+# Zoek Windows Terminal LocalState map (Stable of Preview)
+$WtPackage = Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal*" -ErrorAction SilentlyContinue | Select-Object -First 1
+$WtTargetDir = if ($WtPackage) { Join-Path $WtPackage.FullName "LocalState" } else { $null }
+
 #endregion
 
 #region Packages
@@ -103,8 +107,17 @@ if ((Get-Command fzf -ErrorAction SilentlyContinue) -or ($toInstall.Id -contains
 
 #region Installation
 
-# Generate config.json if it doesn't exist
-if (-not (Test-Path $ConfigPath)) {
+# Maak of update config.json zodat gekozen opties (zoals enrichment) bij herinstallatie worden toegepast
+New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
+
+if (Test-Path $ConfigPath) {
+    $existingConfig = Get-Content $ConfigPath -Raw | ConvertFrom-Json
+    $existingConfig.version = "0.2.0"
+    $existingConfig.sourceUrl = $RepoBase
+    $existingConfig.features.enrichment = [bool]$enableEnrichment
+    $existingConfig | ConvertTo-Json -Depth 3 | Set-Content -Path $ConfigPath -Encoding UTF8
+}
+else {
     $defaultConfig = @{
         "`$schema" = $SchemaURL
         version    = "0.2.0"
@@ -113,13 +126,21 @@ if (-not (Test-Path $ConfigPath)) {
             enrichment = [bool]$enableEnrichment
         }
     }
-
-    New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
     $defaultConfig | ConvertTo-Json -Depth 3 | Set-Content -Path $ConfigPath -Encoding UTF8
 }
 
-# Ensure target directories exist
-New-Item -ItemType Directory -Force -Path $ThemeTargetFolder, $ModulesDir, (Split-Path $PROFILE) | Out-Null
+# Backup bestaand PowerShell profiel indien aanwezig
+if (Test-Path $PROFILE) {
+    $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
+    $backupPath = "$PROFILE.bak-$timestamp"
+    Copy-Item -Path $PROFILE -Destination $backupPath -Force
+    Write-Host "Backup van bestaand profiel opgeslagen op: $backupPath" -ForegroundColor DarkGray
+}
+
+# Zorg dat doel-mappen bestaan
+$fastfetchTarget = "$HOME\.config\fastfetch"
+$gitTarget = "$HOME\.config\git"
+New-Item -ItemType Directory -Force -Path $ThemeTargetFolder, $ModulesDir, $fastfetchTarget, $gitTarget, (Split-Path $PROFILE) | Out-Null
 
 # Detect local repository execution
 $isLocal = $false
@@ -136,15 +157,29 @@ if ($isLocal) {
     Copy-Item $localProfile -Destination $PROFILE -Force
     Copy-Item "$localModules\*.ps1" -Destination $ModulesDir -Force
 
-    # Deploy Fastfetch & Git configs if present
-    $localFastfetch = Join-Path $PSScriptRoot ".config\fastfetch"
-    if (Test-Path $localFastfetch) {
-        Copy-Item $localFastfetch -Destination "$HOME\.config\" -Recurse -Force
+    # Fastfetch & Git configs
+    if (Test-Path "$PSScriptRoot\.config\fastfetch") {
+        Copy-Item "$PSScriptRoot\.config\fastfetch\*" -Destination $fastfetchTarget -Recurse -Force
+    }
+    if (Test-Path "$PSScriptRoot\.config\git") {
+        Copy-Item "$PSScriptRoot\.config\git\*" -Destination $gitTarget -Recurse -Force
     }
 
-    $localGit = Join-Path $PSScriptRoot ".config\git"
-    if (Test-Path $localGit) {
-        Copy-Item $localGit -Destination "$HOME\.config\" -Recurse -Force
+    # Windows Terminal settings & HLSL shader
+    if ($WtTargetDir) {
+        $wtSettingsSource = "$PSScriptRoot\.config\terminal\Win.Terminal.Settings.json"
+        if (Test-Path $wtSettingsSource) {
+            if (Test-Path "$WtTargetDir\settings.json") {
+                Copy-Item "$WtTargetDir\settings.json" "$WtTargetDir\settings.json.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')" -Force
+            }
+            Copy-Item $wtSettingsSource -Destination "$WtTargetDir\settings.json" -Force
+        }
+
+        $shaderSource = "$PSScriptRoot\.config\.poshthemes\shaders\irithyll_snow.hlsl"
+        if (Test-Path $shaderSource) {
+            New-Item -ItemType Directory -Force -Path "$WtTargetDir\shaders" | Out-Null
+            Copy-Item $shaderSource -Destination "$WtTargetDir\shaders\irithyll_snow.hlsl" -Force
+        }
     }
 }
 else {
@@ -155,8 +190,27 @@ else {
     foreach ($mod in @("dotnet.ps1", "git.ps1", "system.ps1")) {
         Invoke-WebRequest "$RepoBase/pwsh/modules/$mod" -OutFile (Join-Path $ModulesDir $mod)
     }
+
+    # Fastfetch config
+    Invoke-WebRequest "$RepoBase/.config/fastfetch/config.jsonc" -OutFile (Join-Path $fastfetchTarget "config.jsonc")
+
+    # Git configs
+    foreach ($gitFile in @("config", ".howest", ".personal")) {
+        Invoke-WebRequest "$RepoBase/.config/git/$gitFile" -OutFile (Join-Path $gitTarget $gitFile)
+    }
+
+    # Windows Terminal settings & HLSL shader
+    if ($WtTargetDir) {
+        if (Test-Path "$WtTargetDir\settings.json") {
+            Copy-Item "$WtTargetDir\settings.json" "$WtTargetDir\settings.json.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')" -Force
+        }
+        Invoke-WebRequest "$RepoBase/.config/terminal/Win.Terminal.Settings.json" -OutFile "$WtTargetDir\settings.json"
+        
+        New-Item -ItemType Directory -Force -Path "$WtTargetDir\shaders" | Out-Null
+        Invoke-WebRequest "$RepoBase/.config/.poshthemes/shaders/irithyll_snow.hlsl" -OutFile "$WtTargetDir\shaders\irithyll_snow.hlsl"
+    }
 }
 
 #endregion
 
-Write-Host "`nSetup complete! Run '. `$PROFILE' to reload." -ForegroundColor Green
+Write-Host "`nSetup complete! Run '. PROFILE' to reload." -ForegroundColor Green
