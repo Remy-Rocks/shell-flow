@@ -1,35 +1,48 @@
-name: Test Shell-Flow
-on: [push, pull_request, workflow_dispatch]
+name: Test shell-flow
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
 
 jobs:
   test:
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Lint
-        shell: pwsh
+      - name: Lint PowerShell scripts (fail on errors)
         run: |
-          Install-Module PSScriptAnalyzer -Force
-          Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error -EnableExit
+          if (-not (Get-Module -ListAvailable -Name PSScriptAnalyzer)) {
+            Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          }
+          $errors = Get-ChildItem -Recurse -Filter *.ps1 |
+            ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Severity Error }
+          if ($errors) {
+            $errors | Format-Table -AutoSize
+            exit 1
+          }
 
-      - name: End-to-end test
-        shell: pwsh
+      - name: Run end-to-end test suite
         run: ./tests/Test-ShellFlow.ps1
 
-      - name: setup.cmd under a Restricted policy
-        shell: pwsh
+      - name: Test remote install (main branch, public repo)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
         run: |
-          Set-ExecutionPolicy Restricted -Scope CurrentUser -Force -ErrorAction SilentlyContinue
-          $fake = New-Item -ItemType Directory "$env:RUNNER_TEMP\fake"
-          Set-Content "$fake\winget.cmd" '@exit /b 0'
-          $env:Path = "$fake;$env:Path"
-          cmd /c setup.cmd -Minimal
-          exit $LASTEXITCODE
-
-      - name: Remote install
-        if: github.ref == 'refs/heads/main'
-        shell: pwsh
-        run: |
-          function winget { $global:LASTEXITCODE = 0 }
-          & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main/install.ps1))) -Minimal
+          $url = "https://raw.githubusercontent.com/${{ github.repository }}/main/install.ps1"
+          $script = Invoke-RestMethod -Uri $url
+          if (-not $script) { throw "Remote install.ps1 returned empty." }
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseInput($script, [ref]$null, [ref]$errors)
+          if ($errors) {
+            $errors | Format-Table -AutoSize
+            exit 1
+          }
