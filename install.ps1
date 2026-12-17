@@ -9,35 +9,25 @@ if ($PSVersionTable.PSVersion -lt [version]'7.2') {
     Write-Host "PowerShell 7.2+ is vereist. Voer 'winget install Microsoft.PowerShell' uit en start opnieuw in pwsh." -ForegroundColor Yellow
     return
 }
+if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+    Write-Host "winget niet gevonden. Installeer 'App Installer' via de Microsoft Store." -ForegroundColor Yellow
+    return
+}
 
 $ErrorActionPreference = "Stop"
 
 #region Configuration
 
-$RepoBase = "https://raw.githubusercontent.com/<YOUR_USER>/<YOUR_REPO>/main"
-$SchemaURL = "$RepoBase/schema.json"
+$Repo = "<YOUR_USER>/<YOUR_REPO>"
+$Branch = "main"
+$RepoBase = "https://raw.githubusercontent.com/$Repo/$Branch"
 
 $ThemeFile = "shell-flow.omp.json"
-$ThemeTargetFolder = "$HOME\.poshthemes"
-$ThemeTargetPath = Join-Path $ThemeTargetFolder $ThemeFile
-
+$ThemeTargetPath = "$HOME\.poshthemes\$ThemeFile"
 $ConfigDir = "$HOME\.config\shell-flow"
-$ModulesDir = Join-Path $ConfigDir "modules"
-$ConfigPath = Join-Path $ConfigDir "config.json"
-
-$fastfetchTarget = "$HOME\.config\fastfetch"
-$gitTarget = "$HOME\.config\git"
-
-# Zoek Windows Terminal LocalState map (Stable of Preview)
-$WtPackage = Get-Item "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal*" -ErrorAction SilentlyContinue | Select-Object -First 1
-$WtTargetDir = if ($WtPackage) { Join-Path $WtPackage.FullName "LocalState" } else { $null }
-
-# Lokale clone of remote installatie?
-$isLocal = $false
-if ($PSScriptRoot) {
-    $isLocal = (Test-Path (Join-Path $PSScriptRoot "config\.poshthemes\$ThemeFile")) -and
-    (Test-Path (Join-Path $PSScriptRoot "pwsh\profile.ps1"))
-}
+$ModulesDir = "$ConfigDir\modules"
+$GitDir = "$ConfigDir\git"
+$FastfetchDir = "$HOME\.config\fastfetch"
 
 #endregion
 
@@ -46,23 +36,17 @@ if ($PSScriptRoot) {
 function Backup-File {
     param([string]$Path)
     if (Test-Path $Path) {
-        # yyyyMMdd sorteert correct en bevat geen tekens die in bestandsnamen verboden zijn
+        # yyyyMMdd sorteert correct en is geldig in bestandsnamen
         $backupPath = "$Path.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
         Copy-Item $Path -Destination $backupPath -Force
         Write-Host "Backup opgeslagen > $backupPath" -ForegroundColor DarkGray
     }
 }
 
-# Kopieert uit de lokale clone, of downloadt van GitHub
-function Get-RepoFile {
+function Install-File {
     param([string]$Source, [string]$Destination)
     New-Item -ItemType Directory -Force -Path (Split-Path $Destination) | Out-Null
-    if ($isLocal) {
-        Copy-Item (Join-Path $PSScriptRoot $Source) -Destination $Destination -Force
-    }
-    else {
-        Invoke-WebRequest "$RepoBase/$Source" -OutFile $Destination
-    }
+    Copy-Item $Source -Destination $Destination -Force
 }
 
 function Read-YesNo {
@@ -73,159 +57,157 @@ function Read-YesNo {
 
 #endregion
 
-#region Packages
+#region Choices
 
-$corePackages = @(
-    @{ Id = "JanDeDobbeleer.OhMyPosh"; Name = "Oh My Posh (Prompt)" },
-    @{ Id = "ajeetdsouza.zoxide"; Name = "zoxide (Smart cd)" },
-    @{ Id = "eza-community.eza"; Name = "eza (Modern ls)" },
-    @{ Id = "sharkdp.bat"; Name = "bat (Syntax cat)" },
-    @{ Id = "junegunn.fzf"; Name = "fzf (Fuzzy Finder)" }
+$packages = @(
+    @{ Id = "Git.Git"; Name = "Git"; Core = $true },
+    @{ Id = "JanDeDobbeleer.OhMyPosh"; Name = "Oh My Posh (Prompt)"; Core = $true },
+    @{ Id = "ajeetdsouza.zoxide"; Name = "zoxide (Smart cd)"; Core = $true },
+    @{ Id = "eza-community.eza"; Name = "eza (Modern ls)"; Core = $true },
+    @{ Id = "sharkdp.bat"; Name = "bat (Syntax cat)"; Core = $true },
+    @{ Id = "junegunn.fzf"; Name = "fzf (Fuzzy Finder)"; Core = $true },
+    @{ Id = "Fastfetch-cli.Fastfetch"; Name = "fastfetch (System Info)"; Core = $false }
 )
 
-$extraPackages = @(
-    @{ Id = "Fastfetch-cli.Fastfetch"; Name = "fastfetch (System Info)" }
-)
+# Full = alles aan, Minimal = alles uit, Custom = per optie vragen
+$prompts = [ordered]@{
+    Font       = "Install CaskaydiaCove Nerd Font?"
+    Enrichment = "Enable Enrichment (fastfetch startup & bonfire command)?"
+    Terminal   = "Install Windows Terminal settings?"
+    GitConfig  = "Install Git configuration?"
+}
 
-# Determine install mode if no flag was passed
 if (-not ($Full -or $Minimal -or $Custom)) {
     Write-Host "`nChoose installation mode:" -ForegroundColor Cyan
     Write-Host "  [1] Full Basekit (Recommended - all tools + configs + enrichment)"
     Write-Host "  [2] Minimal (Core CLI tools only)"
     Write-Host "  [3] Custom (Pick packages, configs & enrichment manually)"
-    $choice = Read-Host "Selection [1/2/3] (Default: 1)"
-
-    switch ($choice) {
+    switch (Read-Host "Selection [1/2/3] (Default: 1)") {
         "2" { $Minimal = $true }
         "3" { $Custom = $true }
         default { $Full = $true }
     }
 }
 
-$toInstall = @()
+$toInstall = @($packages | Where-Object {
+        if ($Custom) { Read-YesNo "Install $($_.Name)?" } else { $Full -or $_.Core }
+    })
 
-if ($Full) {
-    # Deze vars opslaan in (of twee) collecties om te loopen? lijkt me beter qua onderhoud?
-    $toInstall = $corePackages + $extraPackages
-    $enableEnrichment = $true
-    $installFont = $true
-    $installTerminal = $true
-    $installGitConfig = $true
+$options = @{}
+foreach ($key in $prompts.Keys) {
+    $options[$key] = if ($Custom) { Read-YesNo $prompts[$key] } else { [bool]$Full }
 }
-elseif ($Minimal) {
-    $toInstall = $corePackages
-    $enableEnrichment = $false
-    $installFont = $false
-    $installTerminal = $false
-    $installGitConfig = $false
-}
-else {
-    foreach ($pkg in ($corePackages + $extraPackages)) {
-        if (Read-YesNo "Install $($pkg.Name)?") { $toInstall += $pkg }
+
+#endregion
+
+#region Source
+
+# Lokale clone gebruiken, anders de volledige repo als zip ophalen
+$tempDir = $null
+$source = $PSScriptRoot
+
+try {
+    if (-not $source -or -not (Test-Path "$source\pwsh\profile.ps1")) {
+        Write-Host "Downloading $Repo from GitHub..." -ForegroundColor Cyan
+        $tempDir = Join-Path ([IO.Path]::GetTempPath()) "shell-flow-$(Get-Random)"
+        New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
+        Invoke-WebRequest "https://github.com/$Repo/archive/refs/heads/$Branch.zip" -OutFile "$tempDir\repo.zip"
+        Expand-Archive "$tempDir\repo.zip" -DestinationPath "$tempDir\repo"
+        $source = (Get-ChildItem "$tempDir\repo" -Directory | Select-Object -First 1).FullName
     }
-    $installFont = Read-YesNo "Install CaskaydiaCove Nerd Font?"
-    $enableEnrichment = Read-YesNo "Enable Enrichment (fastfetch startup & bonfire command)?"
-    $installTerminal = Read-YesNo "Install Windows Terminal settings?"
-    $installGitConfig = Read-YesNo "Install Git configuration?"
-}
 
-foreach ($pkg in $toInstall) {
-    Write-Host "Installing $($pkg.Name)..." -ForegroundColor Cyan
-    winget install --id $pkg.Id -e --accept-source-agreements --accept-package-agreements
-}
+    #endregion
 
-# Update PATH (hier of later in het script?)
-$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-            
-# Optional Nerd Font installation via oh-my-posh
-if ($installFont -and (Get-Command oh-my-posh -ErrorAction SilentlyContinue)) {
-    Write-Host "Installing CaskaydiaCove NF..." -ForegroundColor Cyan
-    oh-my-posh font install CaskaydiaCove
-}
+    #region Packages
 
-# Install PSFzf if fzf is installed or selected
-if ((Get-Command fzf -ErrorAction SilentlyContinue) -or ($toInstall.Id -contains "junegunn.fzf")) {
-    if (-not (Get-Module -ListAvailable -Name PSFzf)) {
+    foreach ($pkg in $toInstall) {
+        Write-Host "Installing $($pkg.Name)..." -ForegroundColor Cyan
+        winget install --id $pkg.Id -e --accept-source-agreements --accept-package-agreements
+    }
+
+    # Direct na winget, zodat oh-my-posh, git en fzf hieronder gevonden worden
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+
+    if ($options.Font -and (Get-Command oh-my-posh -ErrorAction SilentlyContinue)) {
+        Write-Host "Installing CaskaydiaCove NF..." -ForegroundColor Cyan
+        oh-my-posh font install CascadiaCode
+    }
+
+    if ((Get-Command fzf -ErrorAction SilentlyContinue) -and -not (Get-Module -ListAvailable -Name PSFzf)) {
         Write-Host "Installing PSFzf PowerShell module..." -ForegroundColor Cyan
         Install-Module -Name PSFzf -Scope CurrentUser -Force
     }
-}
 
-#endregion
+    #endregion
 
-#region Installation
+    #region Deploy
 
-# config.json aanmaken of bijwerken
-New-Item -ItemType Directory -Force -Path $ConfigDir, $ModulesDir | Out-Null
+    Write-Host "Deploying files..." -ForegroundColor Cyan
 
-if (Test-Path $ConfigPath) {
-    $config = Get-Content $ConfigPath -Raw | ConvertFrom-Json
-    $config.version = "0.2.0"
-    $config.sourceUrl = $RepoBase
-    $config.features.enrichment = [bool]$enableEnrichment
-}
-else {
-    $config = [ordered]@{
-        "`$schema" = $SchemaURL
-        version    = "0.2.0"
-        sourceUrl  = $RepoBase
-        features   = @{ enrichment = [bool]$enableEnrichment }
+    New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
+    [ordered]@{
+        '$schema' = "$RepoBase/schema.json"
+        version   = "0.2.0"
+        sourceUrl = $RepoBase
+        features  = @{ enrichment = $options.Enrichment }
+    } | ConvertTo-Json -Depth 3 | Set-Content "$ConfigDir\config.json" -Encoding UTF8
+
+    # Profiel, thema en modules
+    Backup-File $PROFILE
+    Install-File "$source\pwsh\profile.ps1" $PROFILE
+    Install-File "$source\config\.poshthemes\$ThemeFile" $ThemeTargetPath
+    foreach ($module in Get-ChildItem "$source\pwsh\modules" -Filter *.ps1) {
+        Install-File $module.FullName "$ModulesDir\$($module.Name)"
     }
-}
-$config | ConvertTo-Json -Depth 3 | Set-Content -Path $ConfigPath -Encoding UTF8
 
-$sourceText = if ($isLocal) { "local repository" } else { "GitHub" }
-Write-Host "Deploying files from $sourceText..." -ForegroundColor Cyan
-
-# Profiel, thema en modules
-Backup-File $PROFILE
-Get-RepoFile "config/.poshthemes/$ThemeFile" $ThemeTargetPath
-Get-RepoFile "pwsh/profile.ps1" $PROFILE
-
-foreach ($mod in @("dotnet.ps1", "git.ps1", "system.ps1")) {
-    # weer collectie maken en loopen?
-    Get-RepoFile "pwsh/modules/$mod" (Join-Path $ModulesDir $mod)
-}
-
-# Fastfetch config (lokaal: hele map, inclusief logo's)
-# waarom enkel lokaal?
-if ($toInstall.Id -contains "Fastfetch-cli.Fastfetch") {
-    Backup-File "$fastfetchTarget\config.jsonc"
-    if (-not $isLocal) {
-        Get-RepoFile "config/fastfetch/config.jsonc" "$fastfetchTarget\config.jsonc"
+    # Fastfetch: hele map, inclusief logo's
+    if ($toInstall.Id -contains "Fastfetch-cli.Fastfetch" -and (Test-Path "$source\config\fastfetch")) {
+        Backup-File "$FastfetchDir\config.jsonc"
+        New-Item -ItemType Directory -Force -Path $FastfetchDir | Out-Null
+        Copy-Item "$source\config\fastfetch\*" -Destination $FastfetchDir -Recurse -Force
     }
-    elseif (Test-Path "$PSScriptRoot\config\fastfetch") {
-        New-Item -ItemType Directory -Force -Path $fastfetchTarget | Out-Null
-        Copy-Item "$PSScriptRoot\config\fastfetch\*" -Destination $fastfetchTarget -Recurse -Force
-    }
-}
 
-# Windows Terminal settings & HLSL shader
-if ($installTerminal -and $WtTargetDir) {
-    $wtSettings = "config/terminal/Win.Terminal.Settings.json"
-    $shader = "config/.poshthemes/shaders/irithyll_snow.hlsl"
-    
-    if (-not $isLocal -or (Test-Path (Join-Path $PSScriptRoot $wtSettings))) {
-        Backup-File "$WtTargetDir\settings.json"
-        Get-RepoFile $wtSettings "$WtTargetDir\settings.json"
-    }
-    if (-not $isLocal -or (Test-Path (Join-Path $PSScriptRoot $shader))) {
-        Get-RepoFile $shader "$WtTargetDir\shaders\irithyll_snow.hlsl"
-    }
-}
+    # Git: eigen bestand, via include.path gekoppeld; bestaande config blijft behouden
+    if ($options.GitConfig -and (Test-Path "$source\config\git\config") -and (Get-Command git -ErrorAction SilentlyContinue)) {
+        Install-File "$source\config\git\config" "$GitDir\config"
 
-# Git config
-if ($installGitConfig) {
-    #TODO: use "git config --global include.path "~/.config/shell-flow/git/config".
-    # idk what the best ux would be but we can also ask them their creds and fill in .personal, and append an includeif if they do etc.
-    foreach ($gitFile in @("config")) {
-        if (-not $isLocal -or (Test-Path "$PSScriptRoot\config\git\$gitFile")) {
-            Backup-File "$gitTarget\$gitFile"
-            Get-RepoFile "config/git/$gitFile" "$gitTarget\$gitFile"
+        $include = "$GitDir\config".Replace("\", "/")
+        if ((git config --global --get-all include.path) -notcontains $include) {
+            git config --global --add include.path $include
+        }
+
+        # Alleen vragen als er nog geen identiteit is
+        foreach ($key in "user.name", "user.email") {
+            if (-not (git config --get $key)) {
+                $value = Read-Host "Git $key (leeg = overslaan)"
+                if ($value) { git config --global $key $value }
+            }
         }
     }
-}
 
-#endregion
+    # Windows Terminal settings & HLSL shader
+    if ($options.Terminal) {
+        $wt = Get-Item "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal*" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($wt) {
+            $wtDir = Join-Path $wt.FullName "LocalState"
+            $settings = "$source\config\terminal\Win.Terminal.Settings.json"
+            $shader = "$source\config\.poshthemes\shaders\irithyll_snow.hlsl"
+
+            if (Test-Path $shader) { Install-File $shader "$wtDir\shaders\irithyll_snow.hlsl" }
+            if (Test-Path $settings) {
+                Backup-File "$wtDir\settings.json"
+                Install-File $settings "$wtDir\settings.json"
+            }
+        }
+        else {
+            Write-Host "Windows Terminal niet gevonden, settings overgeslagen." -ForegroundColor Yellow
+        }
+    }
+
+    #endregion
+}
+finally {
+    if ($tempDir) { Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue }
+}
 
 Write-Host "`nSetup complete! Run '. `$PROFILE' to reload." -ForegroundColor Green

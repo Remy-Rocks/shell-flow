@@ -4,14 +4,3 @@
 	defaultBranch = main
 [credential]
 	useHttpPath = true
-
-
-
-#Multi-Credential Config Example
-#[include]
-#	path = .personal
-#[includeIf "gitdir/i:D:/work/"]
-#	path = .work
-#
-#[includeIf "gitdir/i:D:/work/to-exclude-file/"]
-#	path = .personal
