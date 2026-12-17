@@ -1,0 +1,48 @@
+name: Test shell-flow
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Lint PowerShell scripts (fail on errors)
+        run: |
+          if (-not (Get-Module -ListAvailable -Name PSScriptAnalyzer)) {
+            Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          }
+          $errors = Get-ChildItem -Recurse -Filter *.ps1 |
+            ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Severity Error }
+          if ($errors) {
+            $errors | Format-Table -AutoSize
+            exit 1
+          }
+
+      - name: Run end-to-end test suite
+        run: ./tests/Test-ShellFlow.ps1
+
+      - name: Test remote install (main branch, public repo)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: |
+          $url = "https://raw.githubusercontent.com/${{ github.repository }}/main/install.ps1"
+          $script = Invoke-RestMethod -Uri $url
+          if (-not $script) { throw "Remote install.ps1 returned empty." }
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseInput($script, [ref]$null, [ref]$errors)
+          if ($errors) {
+            $errors | Format-Table -AutoSize
+            exit 1
+          }

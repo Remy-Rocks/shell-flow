@@ -1,4 +1,4 @@
-Profile.ps1
+#Profile.ps1
 
 # ==========================================================================
 #region    Configuration
@@ -67,8 +67,11 @@ if (Get-Command fzf -ErrorAction SilentlyContinue) {
 #region    2. PSReadLine & Autocompletion
 # --------------------------------------------------------------------------
 
-Set-PSReadLineOption -PredictionSource HistoryAndPlugin
-Set-PSReadLineOption -PredictionViewStyle InlineView
+if (-not [Console]::IsOutputRedirected) {
+    Set-PSReadLineOption -PredictionSource HistoryAndPlugin
+    Set-PSReadLineOption -PredictionViewStyle InlineView
+}
+
 Set-PSReadLineKeyHandler -Key Tab -Function Complete
 Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward
 Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
