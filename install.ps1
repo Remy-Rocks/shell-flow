@@ -18,7 +18,7 @@ $ErrorActionPreference = "Stop"
 
 #region Configuration
 
-$Repo = "<YOUR_USER>/<YOUR_REPO>"
+$Repo = "remy-rocks/shell-flow"
 $Branch = "main"
 $RepoBase = "https://raw.githubusercontent.com/$Repo/$Branch"
 
