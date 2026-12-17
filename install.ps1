@@ -32,7 +32,7 @@ $FastfetchDir = "$HOME\.config\fastfetch"
 
 $VersionNumber = "0.2.0"
 
-#endregion
+#endregion 
 
 #region Helpers
 
