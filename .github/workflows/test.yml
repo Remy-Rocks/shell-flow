@@ -2,9 +2,9 @@ name: Test shell-flow
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev, 'feature/ci-testing']
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
 jobs:
