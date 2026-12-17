@@ -35,7 +35,7 @@ $WtTargetDir = if ($WtPackage) { Join-Path $WtPackage.FullName "LocalState" } el
 # Lokale clone of remote installatie?
 $isLocal = $false
 if ($PSScriptRoot) {
-    $isLocal = (Test-Path (Join-Path $PSScriptRoot ".config\.poshthemes\$ThemeFile")) -and
+    $isLocal = (Test-Path (Join-Path $PSScriptRoot "config\.poshthemes\$ThemeFile")) -and
     (Test-Path (Join-Path $PSScriptRoot "pwsh\profile.ps1"))
 }
 
@@ -105,6 +105,7 @@ if (-not ($Full -or $Minimal -or $Custom)) {
 $toInstall = @()
 
 if ($Full) {
+    # Deze vars opslaan in (of twee) collecties om te loopen? lijkt me beter qua onderhoud?
     $toInstall = $corePackages + $extraPackages
     $enableEnrichment = $true
     $installFont = $true
@@ -133,7 +134,7 @@ foreach ($pkg in $toInstall) {
     winget install --id $pkg.Id -e --accept-source-agreements --accept-package-agreements
 }
 
-# Update PATH
+# Update PATH (hier of later in het script?)
 $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
             
 # Optional Nerd Font installation via oh-my-posh
@@ -178,46 +179,50 @@ Write-Host "Deploying files from $sourceText..." -ForegroundColor Cyan
 
 # Profiel, thema en modules
 Backup-File $PROFILE
-Get-RepoFile ".config/.poshthemes/$ThemeFile" $ThemeTargetPath
+Get-RepoFile "config/.poshthemes/$ThemeFile" $ThemeTargetPath
 Get-RepoFile "pwsh/profile.ps1" $PROFILE
 
 foreach ($mod in @("dotnet.ps1", "git.ps1", "system.ps1")) {
+    # weer collectie maken en loopen?
     Get-RepoFile "pwsh/modules/$mod" (Join-Path $ModulesDir $mod)
 }
 
 # Fastfetch config (lokaal: hele map, inclusief logo's)
+# waarom enkel lokaal?
 if ($toInstall.Id -contains "Fastfetch-cli.Fastfetch") {
     Backup-File "$fastfetchTarget\config.jsonc"
     if (-not $isLocal) {
-        Get-RepoFile ".config/fastfetch/config.jsonc" "$fastfetchTarget\config.jsonc"
+        Get-RepoFile "config/fastfetch/config.jsonc" "$fastfetchTarget\config.jsonc"
     }
-    elseif (Test-Path "$PSScriptRoot\.config\fastfetch") {
+    elseif (Test-Path "$PSScriptRoot\config\fastfetch") {
         New-Item -ItemType Directory -Force -Path $fastfetchTarget | Out-Null
-        Copy-Item "$PSScriptRoot\.config\fastfetch\*" -Destination $fastfetchTarget -Recurse -Force
-    }
-}
-
-# Git config
-if ($installGitConfig) {
-    foreach ($gitFile in @("config", ".howest", ".personal")) {
-        if (-not $isLocal -or (Test-Path "$PSScriptRoot\.config\git\$gitFile")) {
-            Backup-File "$gitTarget\$gitFile"
-            Get-RepoFile ".config/git/$gitFile" "$gitTarget\$gitFile"
-        }
+        Copy-Item "$PSScriptRoot\config\fastfetch\*" -Destination $fastfetchTarget -Recurse -Force
     }
 }
 
 # Windows Terminal settings & HLSL shader
 if ($installTerminal -and $WtTargetDir) {
-    $wtSettings = ".config/terminal/Win.Terminal.Settings.json"
-    $shader = ".config/.poshthemes/shaders/irithyll_snow.hlsl"
-
+    $wtSettings = "config/terminal/Win.Terminal.Settings.json"
+    $shader = "config/.poshthemes/shaders/irithyll_snow.hlsl"
+    
     if (-not $isLocal -or (Test-Path (Join-Path $PSScriptRoot $wtSettings))) {
         Backup-File "$WtTargetDir\settings.json"
         Get-RepoFile $wtSettings "$WtTargetDir\settings.json"
     }
     if (-not $isLocal -or (Test-Path (Join-Path $PSScriptRoot $shader))) {
         Get-RepoFile $shader "$WtTargetDir\shaders\irithyll_snow.hlsl"
+    }
+}
+
+# Git config
+if ($installGitConfig) {
+    #TODO: use "git config --global include.path "~/.config/shell-flow/git/config".
+    # idk what the best ux would be but we can also ask them their creds and fill in .personal, and append an includeif if they do etc.
+    foreach ($gitFile in @("config")) {
+        if (-not $isLocal -or (Test-Path "$PSScriptRoot\config\git\$gitFile")) {
+            Backup-File "$gitTarget\$gitFile"
+            Get-RepoFile "config/git/$gitFile" "$gitTarget\$gitFile"
+        }
     }
 }
 

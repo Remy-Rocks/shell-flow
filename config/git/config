@@ -1,21 +1,17 @@
 [core]
-	editor = \"D:\\programs\\Microsoft VS Code\\bin\\code\" --wait
 	ignoreCase = true
-[safe]
-	directory = TradingOS
 [init]
 	defaultBranch = main
 [credential]
 	useHttpPath = true
-[alias]
-	lg = log --all --decorate --graph --oneline
-	lgs = log --all --decorate --graph --oneline --simplify-by-decoration
 
-# Credentials
-[include]
-	path = .personal
-[includeIf "gitdir/i:D:/howest/"]
-	path = .howest
 
-[includeIf "gitdir/i:D:/howest/PROG/Kainn's Vault/"]
-	path = .personal
+
+#Multi-Credential Config Example
+#[include]
+#	path = .personal
+#[includeIf "gitdir/i:D:/work/"]
+#	path = .work
+#
+#[includeIf "gitdir/i:D:/work/to-exclude-file/"]
+#	path = .personal
