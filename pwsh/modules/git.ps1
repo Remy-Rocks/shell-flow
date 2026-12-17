@@ -26,14 +26,25 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
         git @gitArgs @rest
     }
 
-    # PowerShell Function Completer (5 parameters vereist voor functies, zonder -Native)
-    Register-ArgumentCompleter -CommandName glog, check, push, pull -ScriptBlock {
-        param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
-        
+    # Gedeelde helper met closure voor branch- en tag-completion
+    $gitRefs = {
+        param($word)
         git for-each-ref --format="%(refname:short)" refs/heads refs/remotes refs/tags 2>$null |
-        Where-Object { $_ -like "$wordToComplete*" } |
+        Where-Object { $_ -like "$word*" } |
         ForEach-Object {
             [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
         }
-    }
+    }.GetNewClosure()
+
+    # Functies zonder param-blok gedragen zich als native commands
+    Register-ArgumentCompleter -Native -CommandName check, push, pull -ScriptBlock {
+        param($wordToComplete, $commandAst, $cursorPosition)
+        & $gitRefs $wordToComplete
+    }.GetNewClosure()
+
+    # Functie met expliciet param-blok gebruikt -ParameterName
+    Register-ArgumentCompleter -CommandName glog -ParameterName rest -ScriptBlock {
+        param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
+        & $gitRefs $wordToComplete
+    }.GetNewClosure()
 }

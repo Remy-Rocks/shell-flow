@@ -7,7 +7,7 @@ Een moderne, modulaire en snelle Windows Terminal & PowerShell setup, vormgegeve
 ## ✨ Features
 
 - **Prompt & Styling:** [Oh My Posh](https://ohmyposh.dev) met een custom `shell-flow.omp.json` thema en `CaskaydiaCove Nerd Font`.
-- **Windows Terminal:** Inclusief custom settings en een _Dark Souls_ geïnspireerde shader (`irithyll_snow.hlsl`).
+- **Windows Terminal:** Inclusief custom settings en een _Dark Souls_ geïnspireerde HLSL shader (`irithyll_snow.hlsl`).
 - **Modulaire PowerShell:** Snel ladend profiel (`profile.ps1`) opgesplitst in overzichtelijke modules (`dotnet`, `git`, `system`).
 - **Moderne CLI-vervangers:**
   - `zoxide` (`z`) voor slim navigeren tussen mappen.
@@ -63,11 +63,9 @@ Je kunt tijdens de installatie kiezen uit drie profielen (of direct meegeven als
 2. **Minimal:** Installeert enkel de core CLI-tools zonder opstart-animaties of extra's.
 3. **Custom:** Kies handmatig welke onderdelen je wilt installeren.
 
-Herlaad na de installatie je profiel:
+_(Bestaande `profile.ps1` en Windows Terminal `settings.json` bestanden worden automatisch geback-upt met een tijdstempel voordat ze worden overschreven)._
 
-```powershell
-. \$PROFILE
-```
+Herstart na de installatie je terminal om alle wijzigingen te laden.
 
 ---
 
@@ -75,21 +73,21 @@ Herlaad na de installatie je profiel:
 
 ### 🛠️ System & Maintenance
 
-| Commando        | Beschrijving                                                                                   |
-| :-------------- | :--------------------------------------------------------------------------------------------- |
-| `shellup`       | Haalt de laatste versie van het thema, profiel en modules op van GitHub en herlaadt je sessie. |
-| `port <nummer>` | Toont welk proces een specifieke lokale TCP-poort bezet houdt.                                 |
-| `ff`            | Alias voor `fastfetch`.                                                                        |
-| `bonfire`       | Maakt het scherm schoon en toont een _Bonfire Lit_ melding _(enkel actief bij enrichment)_.    |
+| Commando        | Beschrijving                                                                                             |
+| :-------------- | :------------------------------------------------------------------------------------------------------- |
+| `shellup`       | Haalt de laatste versie van het thema, profiel en modules op van GitHub (inclusief automatische backup). |
+| `port <nummer>` | Toont welk proces een specifieke lokale TCP-poort bezet houdt.                                           |
+| `ff`            | Alias voor `fastfetch`.                                                                                  |
+| `bonfire`       | Maakt het scherm schoon en toont een _Bonfire Lit_ melding _(enkel actief bij enrichment)_.              |
 
 ### 🔷 C# / .NET (`dotnet.ps1`)
 
-| Commando    | Beschrijving                                                                               |
-| :---------- | :----------------------------------------------------------------------------------------- |
-| `dr` / `dw` | `dotnet run` / `dotnet watch run`                                                          |
-| `dt` / `db` | `dotnet test` / `dotnet build`                                                             |
-| `sln`       | Zoekt het eerste `.sln`-bestand (tot 2 mappen diep) en opent het in Visual Studio / Rider. |
-| `scratch`   | Maakt een tijdelijk C# console-project aan in `%TEMP%` en opent direct de solution.        |
+| Commando    | Beschrijving                                                                                          |
+| :---------- | :---------------------------------------------------------------------------------------------------- |
+| `dr` / `dw` | `dotnet run` / `dotnet watch run`                                                                     |
+| `dt` / `db` | `dotnet test` / `dotnet build`                                                                        |
+| `sln`       | Zoekt het eerste `.sln` of `.slnx`-bestand (tot 2 mappen diep) en opent het in Visual Studio / Rider. |
+| `scratch`   | Maakt een tijdelijk C# console-project + solution aan in `%TEMP%` en opent deze direct.               |
 
 ### 🌿 Git (`git.ps1`)
 
