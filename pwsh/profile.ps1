@@ -11,21 +11,15 @@ $ThemeFile = "shell-flow.omp.json"
 $ThemeFolder = "$HOME\.poshthemes"
 $ThemePath = Join-Path $ThemeFolder $ThemeFile
 
-$Config = if (Test-Path $ConfigPath) {
-    Get-Content $ConfigPath -Raw | ConvertFrom-Json
-}
-else {
-    # Fallback when profile is used standalone without install.ps1
-    [PSCustomObject]@{
-        sourceUrl = "https://raw.githubusercontent.com/remy-rocks/shell-flow/main"
-        features  = [PSCustomObject]@{
-            enrichment = $true
-        }
-    }
+$Config = $null
+if (Test-Path $ConfigPath) {
+    try { $Config = Get-Content $ConfigPath -Raw | ConvertFrom-Json }
+    catch { Write-Warning "Invalid config.json, using defaults." }
 }
 
-$EnableEnrichment = $Config.features.enrichment
-$RepoBase = $Config.sourceUrl
+# Parsed to modules through dot-sourcing
+$EnableEnrichment = if ($Config) { $Config.features.enrichment } else { $true }
+$RepoBase = if ($Config.sourceUrl) { $Config.sourceUrl } else { "https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main" }
 
 #endregion =================================================================
 

@@ -1,118 +1,146 @@
 # 🌊 Shell-Flow
 
-Een moderne, modulaire en snelle Windows Terminal & PowerShell setup, vormgegeven met een **Tokyo Night** kleurenpalet, custom shaders en handige shortcuts voor .NET en Git.
-
----
+A modular and fast Windows Terminal & PowerShell setup featuring a **Tokyo Night** color palette, a custom shader, and handy shortcuts for .NET and Git.
 
 ## ✨ Features
 
-- **Prompt & Styling:** [Oh My Posh](https://ohmyposh.dev) met een custom `shell-flow.omp.json` thema en `CaskaydiaCove Nerd Font`.
-- **Windows Terminal:** Inclusief custom settings en een _Dark Souls_ geïnspireerde HLSL shader (`irithyll_snow.hlsl`).
-- **Modulaire PowerShell:** Snel ladend profiel (`profile.ps1`) opgesplitst in overzichtelijke modules (`dotnet`, `git`, `system`).
-- **Moderne CLI-vervangers:**
-  - `zoxide` (`z`) voor slim navigeren tussen mappen.
-  - `eza` (`ls`) voor overzichtelijke mappenstructuren met iconen en Git-status.
-  - `bat` (`cat`) voor syntax-highlighted bestandweergave.
-  - `fzf` + `PSFzf` (`Ctrl+T`, `Ctrl+R`) voor razendsnel zoeken in bestanden en geschiedenis.
-  - `fastfetch` (`ff`) voor systeeminformatie bij het opstarten.
+- **Prompt & styling:** [Oh My Posh](https://ohmyposh.dev) with a custom theme and `CaskaydiaCove Nerd Font`.
+- **Windows Terminal:** Custom settings and a _Dark Souls_-inspired shader (`irithyll_snow.hlsl`).
+- **Modular profile:** `profile.ps1` with separate modules for Git, .NET, and system tasks.
+- **Modern CLI tools:** `zoxide` (`z`), `eza` (`ls`), `bat` (`cat`), `fzf` + `PSFzf`, and `fastfetch`.
 
----
+## 📋 Requirements
 
-## 📂 Structuur
+- Windows 10 or 11
+- [PowerShell 7.2+](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows) (`winget install Microsoft.PowerShell`)
+- `winget` (App Installer)
+- Windows Terminal, launched at least once
+- .NET SDK, required only for the .NET shortcuts
 
-```text
-.
-├── install.ps1                 # Bootstrapper & installer (via winget)
-├── schema.json                 # JSON schema voor validatie van config.json
-├── .config/
-│   ├── .poshthemes/            # Oh My Posh thema & HLSL shaders
-│   ├── fastfetch/              # Fastfetch configuratie & custom logo's
-│   ├── git/                    # Modulaire Git-configuratie (.personal / .howest)
-│   └── terminal/               # Windows Terminal instellingen
-└── pwsh/
-    ├── profile.ps1             # Hoofdprofiel voor PowerShell
-    └── modules/
-        ├── dotnet.ps1          # .NET CLI shortcuts & solution opener
-        ├── git.ps1             # Git aliases, graph logs & autocomplete
-        └── system.ps1          # Poort-checker, updater (shellup) & enrichment
-```
+## 🚀 Installation
 
----
+Run all commands in PowerShell 7 (`pwsh`).
 
-## 🚀 Installatie
-
-### Optie 1: Vanuit een lokale clone (Aanbevolen)
-
-Clone de repository en voer het installatiescript uit in PowerShell:
+### From a clone (recommended)
 
 ```powershell
-git clone https://github.com<YOUR_USER>/<YOUR_REPO>.git
-cd <YOUR_REPO>
+git clone https://github.com/remy-rocks/shell-flow.git
+cd shell-flow
 .\install.ps1
 ```
 
-### Optie 2: Direct via PowerShell (Remote)
+### Directly from GitHub
 
 ```powershell
-irm https://githubusercontent.com<YOUR_USER>/<YOUR_REPO>/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/remy-rocks/shell-flow/main/install.ps1 | iex
 ```
 
-Je kunt tijdens de installatie kiezen uit drie profielen (of direct meegeven als flag: `-Full`, `-Minimal`, `-Custom`):
+You can pass a flag like this:
 
-1. **Full Basekit:** Installeert alle CLI-tools, Nerd Font, Fastfetch en enrichment features.
-2. **Minimal:** Installeert enkel de core CLI-tools zonder opstart-animaties of extra's.
-3. **Custom:** Kies handmatig welke onderdelen je wilt installeren.
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/remy-rocks/shell-flow/main/install.ps1))) -Minimal
+```
 
-_(Bestaande `profile.ps1` en Windows Terminal `settings.json` bestanden worden automatisch geback-upt met een tijdstempel voordat ze worden overschreven)._
+Afterwards, reload your profile with `. $PROFILE` or open a new terminal.
 
-Herstart na de installatie je terminal om alle wijzigingen te laden.
+### Profiles
 
----
+| Flag       | What you get                                                                   |
+| :--------- | :----------------------------------------------------------------------------- |
+| `-Full`    | All tools, Nerd Font, enrichment, Terminal settings, and Git config (default). |
+| `-Minimal` | Core CLI tools, profile, theme, and modules. No extra configs.                 |
+| `-Custom`  | Choose each package and component manually.                                    |
 
-## ⌨️ Shortcuts & Aliases
+## 🛡️ What gets modified?
 
-### 🛠️ System & Maintenance
+| Component        | Location                           | Existing file                             |
+| :--------------- | :--------------------------------- | :---------------------------------------- |
+| Profile          | `$PROFILE`                         | Backed up, then overwritten               |
+| Terminal         | `settings.json` (Stable & Preview) | Backed up, then overwritten               |
+| Fastfetch        | `~/.config/fastfetch/`             | Backed up `config.jsonc`                  |
+| Git              | `~/.config/shell-flow/git/config`  | Adds an `include.path` to your Git config |
+| Theme            | `~/.poshthemes/`                   | Overwritten                               |
+| Modules & config | `~/.config/shell-flow/`            | Overwritten                               |
 
-| Commando        | Beschrijving                                                                                             |
-| :-------------- | :------------------------------------------------------------------------------------------------------- |
-| `shellup`       | Haalt de laatste versie van het thema, profiel en modules op van GitHub (inclusief automatische backup). |
-| `port <nummer>` | Toont welk proces een specifieke lokale TCP-poort bezet houdt.                                           |
-| `ff`            | Alias voor `fastfetch`.                                                                                  |
-| `bonfire`       | Maakt het scherm schoon en toont een _Bonfire Lit_ melding _(enkel actief bij enrichment)_.              |
+Backups are named `<filename>.bak-<yyyymmdd-hhmmss>` and are saved alongside the original files. Git will only prompt for your name and email if they are not already configured.
 
-### 🔷 C# / .NET (`dotnet.ps1`)
+### Reverting changes
 
-| Commando    | Beschrijving                                                                                          |
-| :---------- | :---------------------------------------------------------------------------------------------------- |
-| `dr` / `dw` | `dotnet run` / `dotnet watch run`                                                                     |
-| `dt` / `db` | `dotnet test` / `dotnet build`                                                                        |
-| `sln`       | Zoekt het eerste `.sln` of `.slnx`-bestand (tot 2 mappen diep) en opent het in Visual Studio / Rider. |
-| `scratch`   | Maakt een tijdelijk C# console-project + solution aan in `%TEMP%` en opent deze direct.               |
+1. Restore the backups of your profile, Terminal settings, and fastfetch config.
+2. Unlink the Git config:
 
-### 🌿 Git (`git.ps1`)
+   ```powershell
+   git config --global --unset-all include.path shell-flow
+   ```
 
-| Commando           | Beschrijving                                                                                          |
-| :----------------- | :---------------------------------------------------------------------------------------------------- |
-| `gs`               | `git status`                                                                                          |
-| `ga [pad]`         | `git add` (voegt zonder argumenten alles toe via `git add .`).                                        |
-| `commit <bericht>` | `git commit -m "<bericht>"`                                                                           |
-| `push` / `pull`    | `git push` / `git pull` _(inclusief branch/tag autocomplete)_                                         |
-| `check <branch>`   | `git checkout` _(inclusief branch/tag autocomplete)_                                                  |
-| `glog [-s]`        | Overzichtelijke commit-graph (`--oneline --graph --decorate`). Gebruik `-s` voor enkel branches/tags. |
+3. Delete `~/.config/shell-flow` and `~/.poshthemes/shell-flow.omp.json`.
 
----
+Tools installed via `winget` will remain on your system.
 
-## ⚙️ Configuratie
+## ⌨️ Shortcuts & aliases
 
-Tijdens de installatie wordt er een configuratiebestand aangemaakt op `~/.config/shell-flow/config.json`. Hiermee kun je opties aan- of uitzetten zonder je profiel te hoeven bewerken:
+### System
+
+| Command         | Description                                                         |
+| :-------------- | :------------------------------------------------------------------ |
+| `shellup`       | Updates the theme, profile, and modules from GitHub. Restart after. |
+| `port <number>` | Displays which process is using a TCP port.                         |
+| `ff`            | `fastfetch`                                                         |
+| `bonfire`       | Clears the screen and displays _Bonfire Lit_ (enrichment only).     |
+| `Ctrl+T`        | Search files with `fzf`.                                            |
+| `Ctrl+R`        | Search command history.                                             |
+
+### .NET
+
+| Command     | Description                                                    |
+| :---------- | :------------------------------------------------------------- |
+| `dr` / `dw` | `dotnet run` / `dotnet watch run`                              |
+| `dt` / `db` | `dotnet test` / `dotnet build`                                 |
+| `sln`       | Opens the first `.sln` or `.slnx` (up to 2 folders deep).      |
+| `scratch`   | Creates and opens a temporary console project with a solution. |
+
+### Git
+
+| Command            | Description                                      |
+| :----------------- | :----------------------------------------------- |
+| `gs`               | `git status`                                     |
+| `ga [path]`        | `git add`, defaults to `git add .` if omitted    |
+| `commit <message>` | `git commit -m "<message>"`                      |
+| `push` / `pull`    | `git push` / `git pull`                          |
+| `check <branch>`   | `git checkout`                                   |
+| `glog [-s]`        | Commit graph. With `-s`, branches and tags only. |
+
+`push`, `pull`, `check`, and `glog` autocomplete branches and tags with `Tab`.
+
+## ⚙️ Configuration
+
+`~/.config/shell-flow/config.json`:
 
 ```json
 {
-  "\$schema": "https://githubusercontent.com<YOUR_USER>/<YOUR_REPO>/main/schema.json",
-  "version": "0.2.0",
-  "sourceUrl": "https://githubusercontent.com<YOUR_USER>/<YOUR_REPO>/main",
+  "$schema": "https://raw.githubusercontent.com/remy-rocks/shell-flow/main/schema.json",
+  "version": "1.0.0",
+  "sourceUrl": "https://raw.githubusercontent.com/remy-rocks/shell-flow/main",
   "features": {
     "enrichment": true
   }
 }
+```
+
+Set `enrichment` to `false` to disable `fastfetch` on startup and `bonfire`. Re-running the installer overwrites this file.
+
+## 📂 Structure
+
+```text
+.
+├── install.ps1
+├── schema.json
+├── config/
+│   ├── .poshthemes/      # Oh My Posh theme and shaders/
+│   ├── fastfetch/        # Configuration and logos
+│   ├── git/              # Git configuration
+│   └── terminal/         # Windows Terminal settings
+└── pwsh/
+    ├── profile.ps1
+    └── modules/          # dotnet.ps1, git.ps1, system.ps1
 ```

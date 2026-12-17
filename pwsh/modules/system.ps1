@@ -1,8 +1,14 @@
 ﻿# Check which process is blocking a local port
 function port {
     param([int]$p)
-    Get-NetTCPConnection -LocalPort $p -ErrorAction SilentlyContinue | 
-    Select-Object LocalPort, State, @{Name = "Process"; Expression = { (Get-Process -Id $_.OwningProcess).ProcessName } }
+
+    $conn = Get-NetTCPConnection -LocalPort $p -ErrorAction SilentlyContinue
+    if ($conn) {
+        $conn | Select-Object LocalPort, State, @{Name = "Process"; Expression = { (Get-Process -Id $_.OwningProcess).ProcessName } }
+    }
+    else {
+        Write-Host "Port $p is free." -ForegroundColor Green
+    }
 }
 
 # Pull latest theme, profile, and modules from GitHub
@@ -21,29 +27,29 @@ function shellup {
             @{ Url = "$RepoBase/pwsh/modules/system.ps1"; Dest = "$ModulesDir\system.ps1"; Temp = "$tempDir\system.ps1" }
         )
 
-        # Stap 1: Download alles eerst naar temp met ErrorAction Stop
+        # Step 1: Download all files to temp first with ErrorAction Stop
         foreach ($item in $downloads) {
             Invoke-WebRequest -Uri $item.Url -OutFile $item.Temp -ErrorAction Stop
         }
 
-        # Stap 2: Backup het huidige profiel voordat we overschrijven
+        # Step 2: Back up the current profile before overwriting
         if (Test-Path $PROFILE) {
             $backupPath = "$PROFILE.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
             Copy-Item -Path $PROFILE -Destination $backupPath -Force
-            Write-Host "Backup van huidig profiel opgeslagen op: $backupPath" -ForegroundColor DarkGray
+            Write-Host "Backup of current profile saved to: $backupPath" -ForegroundColor DarkGray
         }
 
-        # Stap 3: Zorg dat doelmappen bestaan en verplaats alle nieuwe bestanden
+        # Step 3: Ensure target folders exist and move new files there
         New-Item -ItemType Directory -Force -Path $ThemeFolder, $ModulesDir, (Split-Path $PROFILE) | Out-Null
         foreach ($item in $downloads) {
             Copy-Item -Path $item.Temp -Destination $item.Dest -Force
         }
 
-        Write-Host "Update geslaagd! Herstart je terminal om de wijzigingen toe te passen." -ForegroundColor Green
+        Write-Host "Update complete! Restart your terminal to apply changes." -ForegroundColor Green
     }
     catch {
-        Write-Host "Update afgebroken: $($_.Exception.Message)" -ForegroundColor Red
-        Write-Host "Je huidige bestanden zijn ongewijzigd gebleven." -ForegroundColor Yellow
+        Write-Host "Update aborted: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "Your existing files remain unchanged." -ForegroundColor Yellow
     }
     finally {
         if (Test-Path $tempDir) {

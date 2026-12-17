@@ -26,7 +26,7 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
         git @gitArgs @rest
     }
 
-    # Gedeelde helper met closure voor branch- en tag-completion
+    # Shared helper with closure for branch and tag completion
     $gitRefs = {
         param($word)
         git for-each-ref --format="%(refname:short)" refs/heads refs/remotes refs/tags 2>$null |
@@ -36,13 +36,13 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
         }
     }.GetNewClosure()
 
-    # Functies zonder param-blok gedragen zich als native commands
+    # Functions without a param block behave like native commands
     Register-ArgumentCompleter -Native -CommandName check, push, pull -ScriptBlock {
         param($wordToComplete, $commandAst, $cursorPosition)
         & $gitRefs $wordToComplete
     }.GetNewClosure()
 
-    # Functie met expliciet param-blok gebruikt -ParameterName
+    # Function with an explicit param block uses -ParameterName
     Register-ArgumentCompleter -CommandName glog -ParameterName rest -ScriptBlock {
         param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
         & $gitRefs $wordToComplete

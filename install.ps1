@@ -1,16 +1,17 @@
 ﻿# install.ps1 - Customizable Terminal Bootstrapper
+[CmdletBinding(DefaultParameterSetName = 'Interactive')]
 param(
-    [switch]$Full,
-    [switch]$Minimal,
-    [switch]$Custom
+    [Parameter(ParameterSetName = 'Full')][switch]$Full,
+    [Parameter(ParameterSetName = 'Minimal')][switch]$Minimal,
+    [Parameter(ParameterSetName = 'Custom')][switch]$Custom
 )
 
 if ($PSVersionTable.PSVersion -lt [version]'7.2') {
-    Write-Host "PowerShell 7.2+ is vereist. Voer 'winget install Microsoft.PowerShell' uit en start opnieuw in pwsh." -ForegroundColor Yellow
+    Write-Host "PowerShell 7.2+ is required. Run 'winget install Microsoft.PowerShell' and try again in pwsh." -ForegroundColor Yellow
     return
 }
 if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-    Write-Host "winget niet gevonden. Installeer 'App Installer' via de Microsoft Store." -ForegroundColor Yellow
+    Write-Host "winget not found. Install 'App Installer' from the Microsoft Store." -ForegroundColor Yellow
     return
 }
 
@@ -18,7 +19,7 @@ $ErrorActionPreference = "Stop"
 
 #region Configuration
 
-$Repo = "remy-rocks/shell-flow"
+$Repo = "Remy-Rocks/shell-flow"
 $Branch = "main"
 $RepoBase = "https://raw.githubusercontent.com/$Repo/$Branch"
 
@@ -29,6 +30,8 @@ $ModulesDir = "$ConfigDir\modules"
 $GitDir = "$ConfigDir\git"
 $FastfetchDir = "$HOME\.config\fastfetch"
 
+$VersionNumber = "0.2.0"
+
 #endregion
 
 #region Helpers
@@ -36,10 +39,10 @@ $FastfetchDir = "$HOME\.config\fastfetch"
 function Backup-File {
     param([string]$Path)
     if (Test-Path $Path) {
-        # yyyyMMdd sorteert correct en is geldig in bestandsnamen
+        # yyyyMMdd sorts correctly and is valid in file names
         $backupPath = "$Path.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
         Copy-Item $Path -Destination $backupPath -Force
-        Write-Host "Backup opgeslagen > $backupPath" -ForegroundColor DarkGray
+        Write-Host "Backup saved > $backupPath" -ForegroundColor DarkGray
     }
 }
 
@@ -47,6 +50,8 @@ function Install-File {
     param([string]$Source, [string]$Destination)
     New-Item -ItemType Directory -Force -Path (Split-Path $Destination) | Out-Null
     Copy-Item $Source -Destination $Destination -Force
+    # A browser-downloaded zip marks files as "from the internet"
+    if ($IsWindows) { Unblock-File $Destination }
 }
 
 function Read-YesNo {
@@ -69,7 +74,7 @@ $packages = @(
     @{ Id = "Fastfetch-cli.Fastfetch"; Name = "fastfetch (System Info)"; Core = $false }
 )
 
-# Full = alles aan, Minimal = alles uit, Custom = per optie vragen
+# Full = everything on, Minimal = everything off, Custom = ask per option
 $prompts = [ordered]@{
     Font       = "Install CaskaydiaCove Nerd Font?"
     Enrichment = "Enable Enrichment (fastfetch startup & bonfire command)?"
@@ -102,7 +107,7 @@ foreach ($key in $prompts.Keys) {
 
 #region Source
 
-# Lokale clone gebruiken, anders de volledige repo als zip ophalen
+# Use the local clone, otherwise download the whole repo as a zip
 $tempDir = $null
 $source = $PSScriptRoot
 
@@ -122,10 +127,14 @@ try {
 
     foreach ($pkg in $toInstall) {
         Write-Host "Installing $($pkg.Name)..." -ForegroundColor Cyan
-        winget install --id $pkg.Id -e --accept-source-agreements --accept-package-agreements
+        winget install --id $pkg.Id -e --silent --accept-source-agreements --accept-package-agreements
+        # Non-zero also means "already installed, no upgrade", so warn and continue
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "winget returned exit code $LASTEXITCODE for $($pkg.Name)."
+        }
     }
 
-    # Direct na winget, zodat oh-my-posh, git en fzf hieronder gevonden worden
+    # Right after winget, so oh-my-posh, git and fzf are found below
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 
     if ($options.Font -and (Get-Command oh-my-posh -ErrorAction SilentlyContinue)) {
@@ -135,7 +144,7 @@ try {
 
     if ((Get-Command fzf -ErrorAction SilentlyContinue) -and -not (Get-Module -ListAvailable -Name PSFzf)) {
         Write-Host "Installing PSFzf PowerShell module..." -ForegroundColor Cyan
-        Install-Module -Name PSFzf -Scope CurrentUser -Force
+        Install-Module -Name PSFzf -Repository PSGallery -Scope CurrentUser -Force
     }
 
     #endregion
@@ -147,12 +156,12 @@ try {
     New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
     [ordered]@{
         '$schema' = "$RepoBase/schema.json"
-        version   = "0.2.0"
+        version   = $VersionNumber
         sourceUrl = $RepoBase
         features  = @{ enrichment = $options.Enrichment }
     } | ConvertTo-Json -Depth 3 | Set-Content "$ConfigDir\config.json" -Encoding UTF8
 
-    # Profiel, thema en modules
+    # Profile, theme and modules
     Backup-File $PROFILE
     Install-File "$source\pwsh\profile.ps1" $PROFILE
     Install-File "$source\config\.poshthemes\$ThemeFile" $ThemeTargetPath
@@ -160,14 +169,14 @@ try {
         Install-File $module.FullName "$ModulesDir\$($module.Name)"
     }
 
-    # Fastfetch: hele map, inclusief logo's
+    # Fastfetch: whole folder, including logos
     if ($toInstall.Id -contains "Fastfetch-cli.Fastfetch" -and (Test-Path "$source\config\fastfetch")) {
         Backup-File "$FastfetchDir\config.jsonc"
         New-Item -ItemType Directory -Force -Path $FastfetchDir | Out-Null
         Copy-Item "$source\config\fastfetch\*" -Destination $FastfetchDir -Recurse -Force
     }
 
-    # Git: eigen bestand, via include.path gekoppeld; bestaande config blijft behouden
+    # Git: own file linked through include.path; existing config is kept
     if ($options.GitConfig -and (Test-Path "$source\config\git\config") -and (Get-Command git -ErrorAction SilentlyContinue)) {
         Install-File "$source\config\git\config" "$GitDir\config"
 
@@ -176,10 +185,10 @@ try {
             git config --global --add include.path $include
         }
 
-        # Alleen vragen als er nog geen identiteit is
+        # Only ask when there is no identity yet
         foreach ($key in "user.name", "user.email") {
             if (-not (git config --get $key)) {
-                $value = Read-Host "Git $key (leeg = overslaan)"
+                $value = Read-Host "Git $key (empty = skip)"
                 if ($value) { git config --global $key $value }
             }
         }
@@ -187,20 +196,23 @@ try {
 
     # Windows Terminal settings & HLSL shader
     if ($options.Terminal) {
-        $wt = Get-Item "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal*" -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($wt) {
-            $wtDir = Join-Path $wt.FullName "LocalState"
-            $settings = "$source\config\terminal\Win.Terminal.Settings.json"
-            $shader = "$source\config\.poshthemes\shaders\irithyll_snow.hlsl"
+        # Stable and Preview can be installed side by side: update both
+        $terminals = @(Get-Item "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal*" -ErrorAction SilentlyContinue)
+        $settings = "$source\config\terminal\Win.Terminal.Settings.json"
+        $shader = "$source\config\.poshthemes\shaders\irithyll_snow.hlsl"
 
-            if (Test-Path $shader) { Install-File $shader "$wtDir\shaders\irithyll_snow.hlsl" }
+        # Fixed location, so settings.json works for every user and Terminal version
+        if (Test-Path $shader) { Install-File $shader "$ConfigDir\shaders\irithyll_snow.hlsl" }
+
+        foreach ($terminal in $terminals) {
+            $wtDir = Join-Path $terminal.FullName "LocalState"
             if (Test-Path $settings) {
                 Backup-File "$wtDir\settings.json"
                 Install-File $settings "$wtDir\settings.json"
             }
         }
-        else {
-            Write-Host "Windows Terminal niet gevonden, settings overgeslagen." -ForegroundColor Yellow
+        if (-not $terminals) {
+            Write-Host "Windows Terminal not found, settings skipped." -ForegroundColor Yellow
         }
     }
 

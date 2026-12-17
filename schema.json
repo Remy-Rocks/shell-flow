@@ -1,7 +1,7 @@
 {
-    "$schema": "http://json-schema.org",
-    "title": "Shell-Flow Configuration",
-    "description": "Configuratiebestand voor de Shell-Flow PowerShell & Terminal omgeving.",
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "shell-flow Configuration",
+    "description": "Configuration file for the Shell-Flow PowerShell & Terminal environment.",
     "type": "object",
     "required": [
         "version",
@@ -12,22 +12,22 @@
         "$schema": {
             "type": "string",
             "format": "uri",
-            "description": "URL naar het JSON-schema voor validatie."
+            "description": "URL to the JSON schema for validation."
         },
         "version": {
             "type": "string",
             "pattern": "^\\d+\\.\\d+\\.\\d+$",
             "default": "0.2.0",
-            "description": "Huidige configuratieversie in SemVer-formaat (bijv. 0.2.0)."
+            "description": "Current configuration version in SemVer format (e.g., 0.2.0)."
         },
         "sourceUrl": {
             "type": "string",
             "format": "uri",
-            "description": "De basis-URL van de GitHub raw repository voor updates via shellup."
+            "description": "The base URL of the GitHub raw repository for updates via shellup."
         },
         "features": {
             "type": "object",
-            "description": "Schakel optionele visuele en interactieve functies in of uit.",
+            "description": "Enable or disable optional visual and interactive features.",
             "required": [
                 "enrichment"
             ],
@@ -35,7 +35,7 @@
                 "enrichment": {
                     "type": "boolean",
                     "default": true,
-                    "description": "Schakelt fastfetch bij opstarten en het 'bonfire' commando in."
+                    "description": "Enables fastfetch on startup and the 'bonfire' command."
                 }
             },
             "additionalProperties": false
