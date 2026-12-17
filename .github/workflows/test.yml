@@ -1,0 +1,35 @@
+name: Test Shell-Flow
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Lint
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force
+          Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error -EnableExit
+
+      - name: End-to-end test
+        shell: pwsh
+        run: ./tests/Test-ShellFlow.ps1
+
+      - name: setup.cmd under a Restricted policy
+        shell: pwsh
+        run: |
+          Set-ExecutionPolicy Restricted -Scope CurrentUser -Force -ErrorAction SilentlyContinue
+          $fake = New-Item -ItemType Directory "$env:RUNNER_TEMP\fake"
+          Set-Content "$fake\winget.cmd" '@exit /b 0'
+          $env:Path = "$fake;$env:Path"
+          cmd /c setup.cmd -Minimal
+          exit $LASTEXITCODE
+
+      - name: Remote install
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          function winget { $global:LASTEXITCODE = 0 }
+          & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main/install.ps1))) -Minimal
