@@ -7,6 +7,11 @@ param(
 )
 
 if ($PSVersionTable.PSVersion -lt [version]'7.2') {
+    $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue
+    if ($pwsh -and $PSCommandPath) {
+        & $pwsh.Source -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath @PSBoundParameters
+        exit $LASTEXITCODE
+    }
     Write-Host "PowerShell 7.2+ is required. Run 'winget install Microsoft.PowerShell' and try again in pwsh." -ForegroundColor Yellow
     return
 }
@@ -199,7 +204,7 @@ try {
         # Stable and Preview can be installed side by side: update both
         $terminals = @(Get-Item "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal*" -ErrorAction SilentlyContinue)
         $settings = "$source\config\terminal\Win.Terminal.Settings.json"
-        $shader = "$source\config\.poshthemes\shaders\irithyll_snow.hlsl"
+        $shader = "$source\config\.poshthemes\shaders\irithyll_snow.hlsl" 
 
         # Fixed location, so settings.json works for every user and Terminal version
         if (Test-Path $shader) { Install-File $shader "$ConfigDir\shaders\irithyll_snow.hlsl" }
@@ -222,4 +227,4 @@ finally {
     if ($tempDir) { Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
-Write-Host "`nSetup complete! Run '. `$PROFILE' to reload." -ForegroundColor Green
+Write-Host "`nSetup complete! Open a new Windows Terminal tab (or run '. `$PROFILE') to activate everything." -ForegroundColor Green

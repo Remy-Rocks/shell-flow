@@ -29,4 +29,6 @@ if errorlevel 1 (
 )
 
 "%PWSH%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" %*
-exit /b %errorlevel%
+set "CODE=%errorlevel%"
+if %CODE% equ 0 pause
+exit /b %CODE%

@@ -64,7 +64,7 @@ if (Get-Command powershell.exe -ErrorAction SilentlyContinue) {
         try {
             $env:Path = "$fake;$env:Path"
             $out = powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root\install.ps1" -Minimal *>&1 | Out-String
-            if ($out -notmatch '7\.2') { throw "Unexpected output: $out" }
+            if ($out -notmatch '7\.2|Setup complete') { throw "Unexpected output: $out" }
             $true
         }
         finally {
