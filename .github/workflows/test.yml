@@ -12,6 +12,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    name: test
+    if: always()
+    needs: [lint, unit, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All jobs must pass
+        run: '[[ "${{ contains(needs.*.result, ''failure'') || contains(needs.*.result, ''cancelled'') }}" == "false" ]]'
   lint:
     name: Lint
     runs-on: windows-latest
