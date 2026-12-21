@@ -18,7 +18,7 @@ if (Test-Path $ConfigPath) {
 }
 
 # Parsed to modules through dot-sourcing
-$EnableEnrichment = if ($Config) { $Config.features.enrichment } else { $true }
+$EnableEnrichment = if ($null -ne $Config.features.enrichment) { [bool]$Config.features.enrichment } else { $true }
 $RepoBase = if ($Config.sourceUrl) { $Config.sourceUrl } else { "https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main" }
 
 #endregion =================================================================

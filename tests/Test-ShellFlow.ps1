@@ -130,6 +130,29 @@ Assert-Check "-Custom, enrichment 'y': config.json follows the answer" {
     $config = Get-Content "$shellDir\config.json" -Raw | ConvertFrom-Json
     ($result.Code -eq 0) -and ($config.features.enrichment -eq $true)
 }
+# setup.cmd runs -Minimal, so this must come before the -Full checks that the profile tests rely on
+if ($IsWindows) {
+    Assert-Check "setup.cmd runs the installer" {
+        $fake = New-FakeWinget
+        $oldPath = $env:PATH
+        try {
+            $env:PATH = "$fake;$env:PATH"
+            $out = $null | & "$root\setup.cmd" -Minimal *>&1 | Out-String
+            ($LASTEXITCODE -eq 0) -and ($out -match 'Setup complete')
+        }
+        finally { $env:PATH = $oldPath; Remove-Item $fake -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    Assert-Check "setup.cmd stops clearly when winget is missing" {
+        $oldPath = $env:PATH
+        try {
+            $env:PATH = "$env:SystemRoot\System32"
+            $out = $null | & "$root\setup.cmd" -Minimal *>&1 | Out-String
+            ($LASTEXITCODE -eq 1) -and ($out -match 'winget')
+        }
+        finally { $env:PATH = $oldPath }
+    }
+}
+
 Assert-Check "-Full installs, twice in a row" {
     & "$root\install.ps1" -Full | Out-Null
     Start-Sleep -Seconds 1
@@ -151,28 +174,6 @@ Assert-Check "-Full without Windows Terminal skips its settings without failing"
     try { $out = & "$root\install.ps1" -Full *>&1 | Out-String }
     finally { $env:LOCALAPPDATA = $oldLocal }
     $out -match 'Windows Terminal not found'
-}
-
-if ($IsWindows) {
-    Assert-Check "setup.cmd runs the installer" {
-        $fake = New-FakeWinget
-        $oldPath = $env:PATH
-        try {
-            $env:PATH = "$fake;$env:PATH"
-            $out = $null | & "$root\setup.cmd" -Minimal *>&1 | Out-String
-            ($LASTEXITCODE -eq 0) -and ($out -match 'Setup complete')
-        }
-        finally { $env:PATH = $oldPath; Remove-Item $fake -Recurse -Force -ErrorAction SilentlyContinue }
-    }
-    Assert-Check "setup.cmd stops clearly when winget is missing" {
-        $oldPath = $env:PATH
-        try {
-            $env:PATH = "$env:SystemRoot\System32"
-            $out = $null | & "$root\setup.cmd" -Minimal *>&1 | Out-String
-            ($LASTEXITCODE -eq 1) -and ($out -match 'winget')
-        }
-        finally { $env:PATH = $oldPath }
-    }
 }
 
 Write-Host "`n== Profile and modules" -ForegroundColor Cyan

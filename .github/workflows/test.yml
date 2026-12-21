@@ -19,7 +19,7 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: PSScriptAnalyzer (fail on errors)
         run: |
@@ -43,8 +43,8 @@ jobs:
 
       - name: Pester
         run: |
-          Install-Module Pester -MinimumVersion 5.5.0 -Force -SkipPublisherCheck -Scope CurrentUser
-          Import-Module Pester -MinimumVersion 5.5.0
+          Install-Module Pester -RequiredVersion 6.3.0 -Force -SkipPublisherCheck -Scope CurrentUser
+          Import-Module Pester -RequiredVersion 6.3.0
           $config = New-PesterConfiguration
           $config.Run.Path = './tests'          # picks up *.Tests.ps1 only
           $config.Run.Exit = $true
