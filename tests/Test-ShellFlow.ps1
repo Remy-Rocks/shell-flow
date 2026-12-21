@@ -22,6 +22,29 @@ function Assert-Check([string]$Name, [scriptblock]$Test) {
     }
 }
 
+# A winget that does nothing, for tests that start a new process
+function New-FakeWinget {
+    $dir = New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) "sf-fake-$(Get-Random)")
+    if ($IsWindows) { Set-Content "$dir\winget.cmd" '@exit /b 0' }
+    else { Set-Content "$dir/winget" "#!/bin/sh`nexit 0"; chmod +x "$dir/winget" }
+    $dir.FullName
+}
+
+# Feeds answers to install.ps1 -Custom in a separate process
+function Invoke-Custom([string[]]$Answers) {
+    $fake = New-FakeWinget
+    $oldPath = $env:PATH
+    try {
+        $env:PATH = "$fake$([IO.Path]::PathSeparator)$env:PATH"
+        $out = $Answers | & (Get-Command pwsh).Source -NoProfile -File "$root\install.ps1" -Custom *>&1 | Out-String
+        [pscustomobject]@{ Code = $LASTEXITCODE; Output = $out }
+    }
+    finally {
+        $env:PATH = $oldPath
+        Remove-Item $fake -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 # Fake winget and an isolated git config: nothing gets installed, nothing prompts
 function winget { $global:LASTEXITCODE = 0 }
 $env:GIT_CONFIG_GLOBAL = Join-Path ([IO.Path]::GetTempPath()) "sf-gitconfig-$(Get-Random)"
@@ -29,7 +52,7 @@ git config --global user.name "Test"
 git config --global user.email "test@example.com"
 
 Write-Host "`n== Repository" -ForegroundColor Cyan
-foreach ($file in 'install.ps1', 'setup.cmd', 'schema.json', 'README.md', 'LICENSE', 'pwsh\profile.ps1',
+foreach ($file in 'install.ps1', 'setup.cmd', 'schema.json', 'LICENSE', 'pwsh\profile.ps1',
     'config\.poshthemes\shell-flow.omp.json', 'config\.poshthemes\shaders\irithyll_snow.hlsl',
     'config\terminal\Win.Terminal.Settings.json', 'config\git\config') {
     Assert-Check "exists: $file" { Test-Path "$root\$file" }
@@ -43,6 +66,9 @@ foreach ($script in Get-ChildItem $root -Recurse -Filter *.ps1) {
 }
 foreach ($json in Get-ChildItem "$root\config", "$root\schema.json" -Recurse -Include *.json, *.jsonc) {
     Assert-Check "valid JSON: $($json.Name)" { $null = Get-Content $json -Raw | ConvertFrom-Json; $true }
+}
+Assert-Check "exists: README.md (any capitalisation)" {
+    [bool](Get-ChildItem $root -File | Where-Object Name -ieq 'README.md')
 }
 Assert-Check "no placeholders left" {
     -not (Get-ChildItem $root -Recurse -Include *.ps1, *.json, *.md -Exclude Test-ShellFlow.ps1 |
@@ -92,6 +118,41 @@ Assert-Check "-Minimal installs profile, theme and modules" {
 Assert-Check "-Minimal leaves Terminal and git alone" {
     -not (Test-Path "$wtState\settings.json") -and -not (git config --global --get-all include.path)
 }
+# Custom asks 7 package questions, then font, enrichment, Terminal and Git
+Assert-Check "-Custom, every answer 'n': only the basics" {
+    $result = Invoke-Custom (1..11 | ForEach-Object { 'n' })
+    $config = Get-Content "$shellDir\config.json" -Raw | ConvertFrom-Json
+    ($result.Code -eq 0) -and ($config.features.enrichment -eq $false) -and
+    -not (Test-Path "$wtState\settings.json") -and -not (git config --global --get-all include.path)
+}
+Assert-Check "-Custom, enrichment 'y': config.json follows the answer" {
+    $result = Invoke-Custom ((1..7 | ForEach-Object { 'n' }) + 'n', 'y', 'n', 'n')
+    $config = Get-Content "$shellDir\config.json" -Raw | ConvertFrom-Json
+    ($result.Code -eq 0) -and ($config.features.enrichment -eq $true)
+}
+# setup.cmd runs -Minimal, so this must come before the -Full checks that the profile tests rely on
+if ($IsWindows) {
+    Assert-Check "setup.cmd runs the installer" {
+        $fake = New-FakeWinget
+        $oldPath = $env:PATH
+        try {
+            $env:PATH = "$fake;$env:PATH"
+            $out = $null | & "$root\setup.cmd" -Minimal *>&1 | Out-String
+            ($LASTEXITCODE -eq 0) -and ($out -match 'Setup complete')
+        }
+        finally { $env:PATH = $oldPath; Remove-Item $fake -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    Assert-Check "setup.cmd stops clearly when winget is missing" {
+        $oldPath = $env:PATH
+        try {
+            $env:PATH = "$env:SystemRoot\System32"
+            $out = $null | & "$root\setup.cmd" -Minimal *>&1 | Out-String
+            ($LASTEXITCODE -eq 1) -and ($out -match 'winget')
+        }
+        finally { $env:PATH = $oldPath }
+    }
+}
+
 Assert-Check "-Full installs, twice in a row" {
     & "$root\install.ps1" -Full | Out-Null
     Start-Sleep -Seconds 1
@@ -105,6 +166,14 @@ Assert-Check "Terminal settings and shader deployed" {
 Assert-Check "profile backup created" { Test-Path "$PROFILE.bak-*" }
 Assert-Check "config.json matches schema" {
     Test-Json -Json (Get-Content "$shellDir\config.json" -Raw) -SchemaFile "$root\schema.json"
+}
+
+Assert-Check "-Full without Windows Terminal skips its settings without failing" {
+    $oldLocal = $env:LOCALAPPDATA
+    $env:LOCALAPPDATA = (New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) "sf-empty-$(Get-Random)")).FullName
+    try { $out = & "$root\install.ps1" -Full *>&1 | Out-String }
+    finally { $env:LOCALAPPDATA = $oldLocal }
+    $out -match 'Windows Terminal not found'
 }
 
 Write-Host "`n== Profile and modules" -ForegroundColor Cyan
@@ -148,7 +217,7 @@ Assert-Check "sln finds a .slnx file" {
     sln
     $script:opened -like '*Demo.slnx'
 }
-if (Get-Command dotnet -ErrorAction SilentlyContinue) {
+if ($IsWindows -and (Get-Command dotnet -ErrorAction SilentlyContinue)) {
     Assert-Check "scratch creates and opens a solution" {
         $script:opened = $null
         scratch
@@ -156,11 +225,13 @@ if (Get-Command dotnet -ErrorAction SilentlyContinue) {
     }
 }
 Set-Location $work
-Assert-Check "port reports a listening port" {
-    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
-    $listener.Start()
-    try { [bool](port $listener.LocalEndpoint.Port) }
-    finally { $listener.Stop() }
+if ($IsWindows) {
+    Assert-Check "port reports a listening port" {
+        $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+        $listener.Start()
+        try { [bool](port $listener.LocalEndpoint.Port) }
+        finally { $listener.Stop() }
+    } 
 }
 
 # Serve "downloads" from the checkout, so wrong repo paths are caught
