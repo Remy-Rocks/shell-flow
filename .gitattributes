@@ -1,0 +1,4 @@
+# Ensures setup.cmd keeps Windows CRLF line endings
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=lf

@@ -1,4 +1,4 @@
-Profile.ps1
+#Profile.ps1
 
 # ==========================================================================
 #region    Configuration
@@ -18,7 +18,7 @@ if (Test-Path $ConfigPath) {
 }
 
 # Parsed to modules through dot-sourcing
-$EnableEnrichment = if ($Config) { $Config.features.enrichment } else { $true }
+$EnableEnrichment = if ($null -ne $Config.features.enrichment) { [bool]$Config.features.enrichment } else { $true }
 $RepoBase = if ($Config.sourceUrl) { $Config.sourceUrl } else { "https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main" }
 
 #endregion =================================================================
@@ -67,8 +67,11 @@ if (Get-Command fzf -ErrorAction SilentlyContinue) {
 #region    2. PSReadLine & Autocompletion
 # --------------------------------------------------------------------------
 
-Set-PSReadLineOption -PredictionSource HistoryAndPlugin
-Set-PSReadLineOption -PredictionViewStyle InlineView
+if (-not [Console]::IsOutputRedirected) {
+    Set-PSReadLineOption -PredictionSource HistoryAndPlugin
+    Set-PSReadLineOption -PredictionViewStyle InlineView
+}
+
 Set-PSReadLineKeyHandler -Key Tab -Function Complete
 Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward
 Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward

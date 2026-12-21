@@ -37,6 +37,6 @@ function sln {
         Start-Process $solution.FullName
     }
     else {
-        Write-Host "Geen .sln bestand gevonden in deze map." -ForegroundColor Yellow
+        Write-Host "No .sln or .slnx file found in this folder." -ForegroundColor Yellow
     }
 }

@@ -1,73 +1,93 @@
 # 🌊 Shell-Flow
 
-A modular and fast Windows Terminal & PowerShell setup featuring a **Tokyo Night** color palette, a custom shader, and handy shortcuts for .NET and Git.
+A modular and fast Windows Terminal & PowerShell setup featuring a Tokyo Night color palette, a custom shader, and handy shortcuts for .NET and Git.
+
+![shell-flow-theme.gif](shell-flow-theme.gif)
 
 ## ✨ Features
 
 - **Prompt & styling:** [Oh My Posh](https://ohmyposh.dev) with a custom theme and `CaskaydiaCove Nerd Font`.
-- **Windows Terminal:** Custom settings and a _Dark Souls_-inspired shader (`irithyll_snow.hlsl`).
-- **Modular profile:** `profile.ps1` with separate modules for Git, .NET, and system tasks.
 - **Modern CLI tools:** `zoxide` (`z`), `eza` (`ls`), `bat` (`cat`), `fzf` + `PSFzf`, and `fastfetch`.
-
-## 📋 Requirements
-
-- Windows 10 or 11
-- [PowerShell 7.2+](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows) (`winget install Microsoft.PowerShell`)
-- `winget` (App Installer)
-- Windows Terminal, launched at least once
-- .NET SDK, required only for the .NET shortcuts
+- **PowerShell modules:** `profile.ps1` with dedicated modules for Git, .NET, and system tasks.
+- **Configs:** Shared Git & Windows Terminal config + `irithyll_snow.hlsl` shader, and Fastfetch config/logos.
 
 ## 🚀 Installation
 
-Run all commands in PowerShell 7 (`pwsh`).
+### Option A: Fresh Windows PC (Recommended)
 
-### From a clone (recommended)
+No PowerShell 7 or execution policy setup needed. Download or clone this repository, then double-click **`setup.cmd`** (or run it from a terminal).
+It will install PowerShell 7 via `winget` if missing and launch `install.ps1`.
 
-```powershell
-git clone https://github.com/remy-rocks/shell-flow.git
-cd shell-flow
-.\install.ps1
-```
-
-### Directly from GitHub
+### Option B: One-liner (if you already have PowerShell 7.2+)
 
 ```powershell
 irm https://raw.githubusercontent.com/remy-rocks/shell-flow/main/install.ps1 | iex
 ```
 
-You can pass a flag like this:
+If needed, the script will install PowerShell 7 first and continue inside it.
 
-```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/remy-rocks/shell-flow/main/install.ps1))) -Minimal
-```
+**Prefer no commands?** Download the repo via **Code → Download ZIP**, extract it, and double-click `setup.cmd`.
 
-Afterwards, reload your profile with `. $PROFILE` or open a new terminal.
+### After installation
 
-### Profiles
+Close all terminal windows, open **Windows Terminal**, and select the **PowerShell** profile (not _Windows PowerShell_).
+
+### Modes
 
 | Flag       | What you get                                                                   |
 | :--------- | :----------------------------------------------------------------------------- |
 | `-Full`    | All tools, Nerd Font, enrichment, Terminal settings, and Git config (default). |
 | `-Minimal` | Core CLI tools, profile, theme, and modules. No extra configs.                 |
-| `-Custom`  | Choose each package and component manually.                                    |
+| `-Custom`  | Manually pick each package and component.                                      |
+
+Running without a flag opens an interactive selection menu. With a flag:
+
+```powershell
+.\setup.cmd -Minimal
+# or directly from GitHub
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/remy-rocks/shell-flow/main/install.ps1))) -Minimal
+```
+
+### Requirements
+
+- Windows 10 or 11 with `winget` (App Installer)
+- Internet connection, and potentially administrator privileges for certain packages
+- .NET SDK (only required for the .NET shortcuts)
+
+### 🩹 Troubleshooting
+
+| Issue                          | Solution                                                         |
+| :----------------------------- | :--------------------------------------------------------------- |
+| `winget` not found             | Update "App Installer" in the Microsoft Store and sign in again. |
+| "Running scripts is disabled"  | Use `setup.cmd` or the `irm` command instead of `.\install.ps1`. |
+| PowerShell 7 not found         | Open a new terminal window and restart the installation.         |
+| Terminal settings skipped      | Launch Windows Terminal once and run the installer again.        |
+| Boxes/squares instead of icons | Set `CaskaydiaCove NF` as the font in Windows Terminal.          |
+
+End-to-end tests live in tests/Test-ShellFlow.ps1 and run automatically in GitHub Actions (.github/workflows/test.yml).
+Do not run them locally on your main profile unless you pass -Force on a throwaway account, as they overwrite your profile and configs.
 
 ## 🛡️ What gets modified?
 
-| Component        | Location                           | Existing file                             |
-| :--------------- | :--------------------------------- | :---------------------------------------- |
-| Profile          | `$PROFILE`                         | Backed up, then overwritten               |
-| Terminal         | `settings.json` (Stable & Preview) | Backed up, then overwritten               |
-| Fastfetch        | `~/.config/fastfetch/`             | Backed up `config.jsonc`                  |
-| Git              | `~/.config/shell-flow/git/config`  | Adds an `include.path` to your Git config |
-| Theme            | `~/.poshthemes/`                   | Overwritten                               |
-| Modules & config | `~/.config/shell-flow/`            | Overwritten                               |
+| Component        | Location                           | Existing file                         |
+| :--------------- | :--------------------------------- | :------------------------------------ |
+| Profile          | `$PROFILE`                         | Backed up, then overwritten           |
+| Terminal         | `settings.json` (Stable & Preview) | Backed up, then overwritten           |
+| Fastfetch        | `~/.config/fastfetch/`             | Backed up `config.jsonc`              |
+| Git              | `~/.config/shell-flow/git/config`  | Adds an `include.path` to your config |
+| Theme            | `~/.poshthemes/`                   | Overwritten                           |
+| Modules & config | `~/.config/shell-flow/`            | Overwritten                           |
 
-Backups are named `<filename>.bak-<yyyymmdd-hhmmss>` and are saved alongside the original files. Git will only prompt for your name and email if they are not already configured.
+Backups are named `<filename>.bak-<yyyyMMdd-HHmmss>` and saved next to the original file. Git will only prompt for your name and email if they are not already configured.
 
-### Reverting changes
+### Updating
 
-1. Restore the backups of your profile, Terminal settings, and fastfetch config.
-2. Unlink the Git config:
+Run shellup inside PowerShell to pull the latest profile, theme, and modules from GitHub.
+
+### Uninstalling / Reverting
+
+1. Restore the backups of your profile, Terminal settings, and Fastfetch config.
+2. Unlink the Git configuration:
 
    ```powershell
    git config --global --unset-all include.path shell-flow
@@ -81,36 +101,36 @@ Tools installed via `winget` will remain on your system.
 
 ### System
 
-| Command         | Description                                                         |
-| :-------------- | :------------------------------------------------------------------ |
-| `shellup`       | Updates the theme, profile, and modules from GitHub. Restart after. |
-| `port <number>` | Displays which process is using a TCP port.                         |
-| `ff`            | `fastfetch`                                                         |
-| `bonfire`       | Clears the screen and displays _Bonfire Lit_ (enrichment only).     |
-| `Ctrl+T`        | Search files with `fzf`.                                            |
-| `Ctrl+R`        | Search command history.                                             |
+| Command         | Description                                                          |
+| :-------------- | :------------------------------------------------------------------- |
+| `shellup`       | Updates theme, profile, and modules from GitHub. Restart afterward.  |
+| `port <number>` | Displays which process is using a specific TCP port.                 |
+| `ff`            | `fastfetch`                                                          |
+| `bonfire`       | Clears the screen and displays _Bonfire Lit_ (enrichment mode only). |
+| `Ctrl+T`        | Search files using `fzf`.                                            |
+| `Ctrl+R`        | Search command history.                                              |
 
 ### .NET
 
-| Command     | Description                                                    |
-| :---------- | :------------------------------------------------------------- |
-| `dr` / `dw` | `dotnet run` / `dotnet watch run`                              |
-| `dt` / `db` | `dotnet test` / `dotnet build`                                 |
-| `sln`       | Opens the first `.sln` or `.slnx` (up to 2 folders deep).      |
-| `scratch`   | Creates and opens a temporary console project with a solution. |
+| Command     | Description                                                       |
+| :---------- | :---------------------------------------------------------------- |
+| `dr` / `dw` | `dotnet run` / `dotnet watch run`                                 |
+| `dt` / `db` | `dotnet test` / `dotnet build`                                    |
+| `sln`       | Opens the first `.sln` or `.slnx` found (up to 2 levels deep).    |
+| `scratch`   | Creates a temporary console project with a solution and opens it. |
 
 ### Git
 
 | Command            | Description                                      |
 | :----------------- | :----------------------------------------------- |
 | `gs`               | `git status`                                     |
-| `ga [path]`        | `git add`, defaults to `git add .` if omitted    |
+| `ga [path]`        | `git add` (defaults to `git add .` with no args) |
 | `commit <message>` | `git commit -m "<message>"`                      |
 | `push` / `pull`    | `git push` / `git pull`                          |
 | `check <branch>`   | `git checkout`                                   |
-| `glog [-s]`        | Commit graph. With `-s`, branches and tags only. |
+| `glog [-s]`        | Commit graph. Use `-s` for branches/tags only.   |
 
-`push`, `pull`, `check`, and `glog` autocomplete branches and tags with `Tab`.
+`push`, `pull`, `check`, and `glog` support `Tab` autocompletion for branches and tags.
 
 ## ⚙️ Configuration
 
@@ -119,7 +139,7 @@ Tools installed via `winget` will remain on your system.
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/remy-rocks/shell-flow/main/schema.json",
-  "version": "1.0.0",
+  "version": "0.3.0",
   "sourceUrl": "https://raw.githubusercontent.com/remy-rocks/shell-flow/main",
   "features": {
     "enrichment": true
@@ -127,7 +147,7 @@ Tools installed via `winget` will remain on your system.
 }
 ```
 
-Set `enrichment` to `false` to disable `fastfetch` on startup and `bonfire`. Re-running the installer overwrites this file.
+Set `enrichment` to `false` to disable `fastfetch` on startup and the `bonfire` command. Re-running the installer will overwrite this file.
 
 ## 📂 Structure
 
@@ -144,3 +164,7 @@ Set `enrichment` to `false` to disable `fastfetch` on startup and `bonfire`. Re-
     ├── profile.ps1
     └── modules/          # dotnet.ps1, git.ps1, system.ps1
 ```
+
+## License
+
+See [LICENSE](LICENSE).

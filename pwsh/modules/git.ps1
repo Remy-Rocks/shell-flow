@@ -8,7 +8,14 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
         else { git add . }
     }
     
-    function commit { git commit -m "$args" }
+    function commit {
+        if (-not $args) {
+            Write-Host "Add a message when committing" -ForegroundColor Yellow
+            return
+        }
+        git commit -m "$args"
+    }
+
     function push { git push @args }
     function pull { git pull @args } 
     function check { git checkout @args }
