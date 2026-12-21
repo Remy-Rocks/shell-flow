@@ -38,7 +38,7 @@ Describe "git wrappers" {
     }
 
     It "commit without a message does not call git" {
-        commit 6>&1 | Out-String | Should -Match 'Usage'
+        commit 6>&1 | Out-String | Should -Match 'message'
         $global:SFGitArgs | Should -BeNullOrEmpty
     }
 
