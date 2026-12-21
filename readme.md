@@ -139,7 +139,7 @@ Tools installed via `winget` will remain on your system.
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/remy-rocks/shell-flow/main/schema.json",
-  "version": "1.0.0",
+  "version": "0.3.0",
   "sourceUrl": "https://raw.githubusercontent.com/remy-rocks/shell-flow/main",
   "features": {
     "enrichment": true

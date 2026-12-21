@@ -35,7 +35,7 @@ $ModulesDir = "$ConfigDir\modules"
 $GitDir = "$ConfigDir\git"
 $FastfetchDir = "$HOME\.config\fastfetch"
 
-$VersionNumber = "0.2.0"
+$VersionNumber = "0.3.0"
 
 #endregion 
 
