@@ -39,7 +39,7 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Pester
         run: |
@@ -58,7 +58,7 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Installer, profile, setup.cmd
         run: ./tests/Test-ShellFlow.ps1
