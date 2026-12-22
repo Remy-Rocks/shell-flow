@@ -97,6 +97,28 @@ Run shellup inside PowerShell to pull the latest profile, theme, and modules fro
 
 Tools installed via `winget` will remain on your system.
 
+## 🧩 Presets (experimental)
+
+A preset is a small JSON file that lists the tools and optional components you want. Share it with a team and everyone ends up with the same setup.
+
+```powershell
+.\install.ps1 -Preset .\contracts\examples\valid\school-dotnet.json
+```
+
+```json
+{
+  "schemaVersion": "1.0.0",
+  "name": "my-setup",
+  "tools": [
+    { "id": "Git.Git", "provider": "winget" },
+    { "id": "Microsoft.VisualStudioCode", "provider": "winget" }
+  ],
+  "features": { "enrichment": true, "nerdFont": true }
+}
+```
+
+The file is validated against [`contracts/preset.schema.json`](contracts/preset.schema.json) **before anything is installed**. Presets contain no personal data and no commands: only `winget` package ids of the form `Publisher.Package` are accepted. Read [docs/contracts.md](docs/contracts.md) for the rules and the available fields.
+
 ## ⌨️ Shortcuts & aliases
 
 ### System
@@ -154,7 +176,10 @@ Set `enrichment` to `false` to disable `fastfetch` on startup and the `bonfire` 
 ```text
 .
 ├── install.ps1
-├── schema.json
+├── schema.json           # schema of config.json
+├── contracts/            # preset schema and examples (valid and invalid)
+├── docs/                 # contract rules, decision records, planning
+├── tests/                # Pester unit tests and the end-to-end test
 ├── config/
 │   ├── .poshthemes/      # Oh My Posh theme and shaders/
 │   ├── fastfetch/        # Configuration and logos

@@ -1,0 +1,210 @@
+{
+  "schemaVersion": "1.0.0",
+  "name": "example",
+  "tools": [
+    {
+      "id": "Vendor.Tool0",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool1",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool2",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool3",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool4",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool5",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool6",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool7",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool8",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool9",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool10",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool11",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool12",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool13",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool14",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool15",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool16",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool17",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool18",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool19",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool20",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool21",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool22",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool23",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool24",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool25",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool26",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool27",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool28",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool29",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool30",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool31",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool32",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool33",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool34",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool35",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool36",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool37",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool38",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool39",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool40",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool41",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool42",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool43",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool44",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool45",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool46",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool47",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool48",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool49",
+      "provider": "winget"
+    },
+    {
+      "id": "Vendor.Tool50",
+      "provider": "winget"
+    }
+  ]
+}

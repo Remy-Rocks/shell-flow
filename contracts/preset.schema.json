@@ -1,0 +1,104 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Shell-Flow preset",
+  "description": "A shareable, declarative description of a developer environment. Contains no personal data: no names, e-mail addresses, keys or tokens.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "name",
+    "tools"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "URL of this schema, for editor support."
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.\\d+\\.\\d+$",
+      "description": "Version of this contract. Any 1.x.y is accepted by a 1.x consumer."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 50,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Slug, used in URLs and commands: shellflow apply <owner>/<name>."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "Human-friendly name."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 280
+    },
+    "context": {
+      "enum": [
+        "personal",
+        "work",
+        "school"
+      ],
+      "description": "Where the preset is meant to be used."
+    },
+    "tools": {
+      "type": "array",
+      "maxItems": 50,
+      "uniqueItems": true,
+      "description": "Packages to install. The id must be unique within the list; schema validation cannot check that, so the installer and the API do.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "provider"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_+\\-]*(\\.[A-Za-z0-9_+\\-]+)+$",
+            "description": "Package id, e.g. Microsoft.VisualStudioCode. The strict pattern keeps arguments out of the winget command line."
+          },
+          "provider": {
+            "enum": [
+              "winget"
+            ],
+            "description": "Only winget in 1.x."
+          },
+          "required": {
+            "type": "boolean",
+            "default": true,
+            "description": "Reserved: whether a failed install should stop the run."
+          }
+        }
+      }
+    },
+    "features": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional components. Omitted means off.",
+      "properties": {
+        "enrichment": {
+          "type": "boolean",
+          "description": "fastfetch at startup and the bonfire command."
+        },
+        "nerdFont": {
+          "type": "boolean",
+          "description": "Install the CaskaydiaCove Nerd Font."
+        },
+        "terminalSettings": {
+          "type": "boolean",
+          "description": "Replace Windows Terminal settings (a backup is made first)."
+        },
+        "gitConfig": {
+          "type": "boolean",
+          "description": "Link the shared Git config. Never includes a name or e-mail address."
+        }
+      }
+    }
+  }
+}
