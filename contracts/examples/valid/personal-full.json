@@ -1,0 +1,44 @@
+{
+  "$schema": "../../preset.schema.json",
+  "schemaVersion": "1.0.0",
+  "name": "personal-full",
+  "title": "Personal, everything on",
+  "description": "All core tools plus fastfetch, with every optional component enabled.",
+  "context": "personal",
+  "tools": [
+    {
+      "id": "Git.Git",
+      "provider": "winget"
+    },
+    {
+      "id": "JanDeDobbeleer.OhMyPosh",
+      "provider": "winget"
+    },
+    {
+      "id": "ajeetdsouza.zoxide",
+      "provider": "winget"
+    },
+    {
+      "id": "eza-community.eza",
+      "provider": "winget"
+    },
+    {
+      "id": "sharkdp.bat",
+      "provider": "winget"
+    },
+    {
+      "id": "junegunn.fzf",
+      "provider": "winget"
+    },
+    {
+      "id": "Fastfetch-cli.Fastfetch",
+      "provider": "winget"
+    }
+  ],
+  "features": {
+    "enrichment": true,
+    "nerdFont": true,
+    "terminalSettings": true,
+    "gitConfig": true
+  }
+}

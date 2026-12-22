@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "1.0.0",
+  "tools": [
+    {
+      "id": "Git.Git",
+      "provider": "winget"
+    }
+  ]
+}
