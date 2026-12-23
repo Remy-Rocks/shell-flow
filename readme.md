@@ -97,6 +97,28 @@ Run shellup inside PowerShell to pull the latest profile, theme, and modules fro
 
 Tools installed via `winget` will remain on your system.
 
+## 🧩 Presets (experimental)
+
+A preset is a small JSON file that lists the tools and optional components you want. Share it with a team and everyone ends up with the same setup.
+
+```powershell
+.\install.ps1 -Preset .\contracts\examples\valid\school-dotnet.json
+```
+
+```json
+{
+  "schemaVersion": "1.0.0",
+  "name": "my-setup",
+  "tools": [
+    { "id": "Git.Git", "provider": "winget" },
+    { "id": "Microsoft.VisualStudioCode", "provider": "winget" }
+  ],
+  "features": { "enrichment": true, "nerdFont": true }
+}
+```
+
+The file is validated against [`contracts/preset.schema.json`](contracts/preset.schema.json) **before anything is installed**. Presets contain no personal data and no commands: only `winget` package ids of the form `Publisher.Package` are accepted. Read [docs/contracts.md](docs/contracts.md) for the rules and the available fields.
+
 ## ⌨️ Shortcuts & aliases
 
 ### System
@@ -139,7 +161,7 @@ Tools installed via `winget` will remain on your system.
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/remy-rocks/shell-flow/main/schema.json",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "sourceUrl": "https://raw.githubusercontent.com/remy-rocks/shell-flow/main",
   "features": {
     "enrichment": true
@@ -154,7 +176,10 @@ Set `enrichment` to `false` to disable `fastfetch` on startup and the `bonfire` 
 ```text
 .
 ├── install.ps1
-├── schema.json
+├── schema.json           # schema of config.json
+├── contracts/            # preset schema and examples (valid and invalid)
+├── docs/                 # contract rules, decision records, planning
+├── tests/                # Pester unit tests and the end-to-end test
 ├── config/
 │   ├── .poshthemes/      # Oh My Posh theme and shaders/
 │   ├── fastfetch/        # Configuration and logos
@@ -165,6 +190,19 @@ Set `enrichment` to `false` to disable `fastfetch` on startup and the `bonfire` 
     └── modules/          # dotnet.ps1, git.ps1, system.ps1
 ```
 
+## 🤝 Contributing
+
+Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the tests, what each one covers and how releases work. Short version: run the unit tests with `pwsh -NoProfile`, and leave the end-to-end test to CI.
+
+## 🙏 Credits
+
+- **Prompt theme:** `shell-flow.omp.json` is based on the _kushal_ theme that ships with [Oh My Posh](https://ohmyposh.dev) (MIT, © Jan De Dobbeleer).
+- **Colours:** inspired by the Tokyo Night palette by [enkia](https://github.com/enkia/tokyo-night-vscode-theme).
+- **Tools:** Oh My Posh, zoxide, eza, bat, fzf, PSFzf, fastfetch and Git are installed from their own sources and are not redistributed here. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Shader:** `irithyll_snow.hlsl` is written for this project, inspired by the falling snow of Irithyll in Dark Souls III.
+- **Logos:** AI-generated pixel art made with Google Gemini. No exclusive rights are claimed over them, because AI-generated images may not qualify for copyright and similar images can be generated for others. If a logo resembles an existing character, open an issue and it will be replaced.
+- **References:** _Bonfire Lit_, _Ashen One_ and _Irithyll_ refer to the Dark Souls series. Shell-Flow is an unofficial fan project and is not affiliated with FromSoftware or Bandai Namco. Dark Souls is a trademark of its owners.
+
 ## License
 
-See [LICENSE](LICENSE).
+The code is released under the [MIT License](LICENSE). Third-party material is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

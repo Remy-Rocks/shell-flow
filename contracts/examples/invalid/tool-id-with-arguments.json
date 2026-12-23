@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.0.0",
+  "name": "example",
+  "tools": [
+    {
+      "id": "Git.Git --override evil",
+      "provider": "winget"
+    }
+  ]
+}

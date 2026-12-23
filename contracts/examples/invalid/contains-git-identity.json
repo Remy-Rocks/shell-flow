@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0.0",
+  "name": "example",
+  "tools": [
+    {
+      "id": "Git.Git",
+      "provider": "winget"
+    }
+  ],
+  "git": {
+    "userName": "Someone",
+    "userEmail": "someone@example.com"
+  }
+}

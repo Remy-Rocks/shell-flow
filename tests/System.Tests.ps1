@@ -114,9 +114,10 @@ Describe "shellup" {
 
 Describe "bonfire" {
     It "does not exist when enrichment is off" {
-        $EnableEnrichment = $false
-        . "$root/pwsh/modules/system.ps1"
-        Get-Command bonfire -CommandType Function -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        # A separate process, so a bonfire from your own profile cannot interfere
+        $pwsh = (Get-Command pwsh).Source
+        $out = & $pwsh -NoProfile -Command "`$EnableEnrichment = `$false; . '$root/pwsh/modules/system.ps1'; [bool](Get-Command bonfire -CommandType Function -ErrorAction SilentlyContinue)"
+        $out | Should -Be 'False'
     }
 
     It "runs without errors when enrichment is on" {

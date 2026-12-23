@@ -3,13 +3,20 @@
 param(
     [Parameter(ParameterSetName = 'Full')][switch]$Full,
     [Parameter(ParameterSetName = 'Minimal')][switch]$Minimal,
-    [Parameter(ParameterSetName = 'Custom')][switch]$Custom
+    [Parameter(ParameterSetName = 'Custom')][switch]$Custom,
+    [Parameter(ParameterSetName = 'Preset')][string]$Preset
 )
 
 if ($PSVersionTable.PSVersion -lt [version]'7.2') {
     $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue
     if ($pwsh -and $PSCommandPath) {
-        & $pwsh.Source -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath @PSBoundParameters
+        # Rebuild the arguments by hand: splatting a hashtable into a native command mangles values
+        # @() keeps a single argument an array; splatting a lone string would pass it character by character
+        $forward = @(foreach ($key in $PSBoundParameters.Keys) {
+                "-$key"
+                if ($PSBoundParameters[$key] -isnot [switch]) { [string]$PSBoundParameters[$key] }
+            })
+        & $pwsh.Source -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath @forward
         exit $LASTEXITCODE
     }
     Write-Host "PowerShell 7.2+ is required. Run 'winget install Microsoft.PowerShell' and try again in pwsh." -ForegroundColor Yellow
@@ -35,7 +42,7 @@ $ModulesDir = "$ConfigDir\modules"
 $GitDir = "$ConfigDir\git"
 $FastfetchDir = "$HOME\.config\fastfetch"
 
-$VersionNumber = "0.3.0"
+$VersionNumber = "0.4.0"
 
 #endregion 
 
@@ -65,6 +72,49 @@ function Read-YesNo {
     return ($answer -eq "" -or $answer -match "^[yY]")
 }
 
+# Reads a preset file and rejects anything that does not match contracts/preset.schema.json
+function Read-ShellFlowPreset {
+    param([string]$Path, [string]$SchemaPath)
+
+    if (-not (Test-Path $Path)) { throw "Preset not found: $Path" }
+    $json = Get-Content $Path -Raw
+
+    $problems = $null
+    if (-not (Test-Json -Json $json -SchemaFile $SchemaPath -ErrorVariable problems -ErrorAction SilentlyContinue)) {
+        $details = ($problems | ForEach-Object { $_.Exception.Message }) -join "`n  "
+        throw "Preset is not valid:`n  $details"
+    }
+
+    $preset = $json | ConvertFrom-Json
+
+    # Checks the schema cannot express, or that must hold even if the schema changes:
+    # the id ends up on a winget command line.
+    foreach ($tool in $preset.tools) {
+        if ($tool.provider -ne 'winget') { throw "Unsupported provider '$($tool.provider)' for $($tool.id)." }
+        if ($tool.id -notmatch '^[A-Za-z0-9][A-Za-z0-9_+\-]*(\.[A-Za-z0-9_+\-]+)+$') { throw "Invalid package id: $($tool.id)" }
+    }
+    $duplicates = @($preset.tools | Group-Object { $_.id.ToLowerInvariant() } | Where-Object Count -gt 1)
+    if ($duplicates) { throw "Duplicate tool id: $($duplicates.Name -join ', ')" }
+
+    $preset
+}
+
+# Translates a preset into the same shapes the interactive modes produce
+function ConvertTo-InstallPlan {
+    param($Preset)
+
+    $features = $Preset.features
+    [pscustomobject]@{
+        Packages = @($Preset.tools | ForEach-Object { @{ Id = $_.id; Name = $_.id; Required = ($_.required -ne $false) } })
+        Options  = @{
+            Font       = ($features.nerdFont -eq $true)
+            Enrichment = ($features.enrichment -eq $true)
+            Terminal   = ($features.terminalSettings -eq $true)
+            GitConfig  = ($features.gitConfig -eq $true)
+        }
+    }
+}
+
 #endregion
 
 #region Choices
@@ -87,7 +137,7 @@ $prompts = [ordered]@{
     GitConfig  = "Install Git configuration?"
 }
 
-if (-not ($Full -or $Minimal -or $Custom)) {
+if (-not ($Full -or $Minimal -or $Custom -or $Preset)) {
     Write-Host "`nChoose installation mode:" -ForegroundColor Cyan
     Write-Host "  [1] Full Basekit (Recommended - all tools + configs + enrichment)"
     Write-Host "  [2] Minimal (Core CLI tools only)"
@@ -124,6 +174,15 @@ try {
         Invoke-WebRequest "https://github.com/$Repo/archive/refs/heads/$Branch.zip" -OutFile "$tempDir\repo.zip"
         Expand-Archive "$tempDir\repo.zip" -DestinationPath "$tempDir\repo"
         $source = (Get-ChildItem "$tempDir\repo" -Directory | Select-Object -First 1).FullName
+    }
+
+    # A preset replaces the choices made above. It is validated before anything is installed.
+    if ($Preset) {
+        $presetData = Read-ShellFlowPreset -Path $Preset -SchemaPath "$source\contracts\preset.schema.json"
+        $plan = ConvertTo-InstallPlan $presetData
+        $toInstall = $plan.Packages
+        $options = $plan.Options
+        Write-Host "Applying preset '$($presetData.name)' ($($toInstall.Count) tools)..." -ForegroundColor Cyan
     }
 
     #endregion

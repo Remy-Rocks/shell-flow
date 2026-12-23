@@ -2,7 +2,7 @@ name: Test shell-flow
 
 on:
   push:
-    branches: [main, dev, 'feature/*', 'refactor/*']
+    branches: [main, dev, 'feature/*', 'refactor/*', 'release/*']
   pull_request:
     branches: [main, dev]
   workflow_dispatch:

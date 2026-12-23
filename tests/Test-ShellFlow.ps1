@@ -46,7 +46,8 @@ function Invoke-Custom([string[]]$Answers) {
 }
 
 # Fake winget and an isolated git config: nothing gets installed, nothing prompts
-function winget { $global:LASTEXITCODE = 0 }
+$global:WingetCalls = @()
+function winget { $global:WingetCalls += , @($args); $global:LASTEXITCODE = 0 }
 $env:GIT_CONFIG_GLOBAL = Join-Path ([IO.Path]::GetTempPath()) "sf-gitconfig-$(Get-Random)"
 git config --global user.name "Test"
 git config --global user.email "test@example.com"
@@ -150,6 +151,50 @@ if ($IsWindows) {
             ($LASTEXITCODE -eq 1) -and ($out -match 'winget')
         }
         finally { $env:PATH = $oldPath }
+    }
+}
+
+# Presets: validated first, then applied exactly as written
+function Get-RequestedIds { $global:WingetCalls | ForEach-Object { $_[[array]::IndexOf($_, '--id') + 1] } }
+$presets = "$root\contracts\examples"
+
+Assert-Check "-Preset installs exactly the tools of the preset" {
+    $global:WingetCalls = @()
+    & "$root\install.ps1" -Preset "$presets\valid\school-dotnet.json" | Out-Null
+    $expected = (Get-Content "$presets\valid\school-dotnet.json" -Raw | ConvertFrom-Json).tools.id
+    -not (Compare-Object @(Get-RequestedIds) $expected)
+}
+Assert-Check "-Preset applies the features of the preset" {
+    & "$root\install.ps1" -Preset "$presets\valid\personal-full.json" | Out-Null
+    $on = (Get-Content "$shellDir\config.json" -Raw | ConvertFrom-Json).features.enrichment -eq $true
+    & "$root\install.ps1" -Preset "$presets\valid\minimal.json" | Out-Null
+    $off = (Get-Content "$shellDir\config.json" -Raw | ConvertFrom-Json).features.enrichment -eq $false
+    $on -and $off
+}
+Assert-Check "-Preset with an invalid file stops before installing anything" {
+    $global:WingetCalls = @()
+    $threw = $false
+    try { & "$root\install.ps1" -Preset "$presets\invalid\tool-id-with-arguments.json" *>&1 | Out-Null }
+    catch { $threw = $true }
+    $threw -and -not $global:WingetCalls
+}
+Assert-Check "-Preset cannot be combined with -Full" {
+    $ErrorActionPreference = 'Continue'
+    pwsh -NoProfile -File "$root\install.ps1" -Preset "$presets\valid\minimal.json" -Full *> $null
+    $LASTEXITCODE -ne 0
+}
+if (Get-Command powershell.exe -ErrorAction SilentlyContinue) {
+    Assert-Check "Windows PowerShell 5.1 forwards -Preset, even with spaces in the path" {
+        $fake = New-FakeWinget
+        $spaced = New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) "sf preset $(Get-Random)")
+        Copy-Item "$presets\valid\minimal.json" "$spaced\my preset.json"
+        $oldPath = $env:PATH
+        try {
+            $env:PATH = "$fake;$env:PATH"
+            $out = powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root\install.ps1" -Preset "$spaced\my preset.json" *>&1 | Out-String
+            $out -match "Applying preset 'minimal'"
+        }
+        finally { $env:PATH = $oldPath; Remove-Item $fake, $spaced -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
 

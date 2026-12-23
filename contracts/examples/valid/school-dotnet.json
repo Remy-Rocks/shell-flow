@@ -1,0 +1,56 @@
+{
+  "$schema": "../../preset.schema.json",
+  "schemaVersion": "1.0.0",
+  "name": "school-dotnet",
+  "title": "School: .NET and web",
+  "description": "Core tools plus the .NET SDK, Node.js, Docker and VS Code for coursework.",
+  "context": "school",
+  "tools": [
+    {
+      "id": "Git.Git",
+      "provider": "winget"
+    },
+    {
+      "id": "JanDeDobbeleer.OhMyPosh",
+      "provider": "winget"
+    },
+    {
+      "id": "ajeetdsouza.zoxide",
+      "provider": "winget"
+    },
+    {
+      "id": "eza-community.eza",
+      "provider": "winget"
+    },
+    {
+      "id": "sharkdp.bat",
+      "provider": "winget"
+    },
+    {
+      "id": "junegunn.fzf",
+      "provider": "winget"
+    },
+    {
+      "id": "Microsoft.DotNet.SDK.10",
+      "provider": "winget"
+    },
+    {
+      "id": "OpenJS.NodeJS.LTS",
+      "provider": "winget"
+    },
+    {
+      "id": "Docker.DockerDesktop",
+      "provider": "winget"
+    },
+    {
+      "id": "Microsoft.VisualStudioCode",
+      "provider": "winget"
+    }
+  ],
+  "features": {
+    "enrichment": false,
+    "nerdFont": true,
+    "terminalSettings": true,
+    "gitConfig": true
+  }
+}

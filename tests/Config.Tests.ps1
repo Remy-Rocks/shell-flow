@@ -125,3 +125,26 @@ Describe "Read-YesNo" {
         Read-YesNo 'Continue?' | Should -Be $Expected
     }
 }
+
+Describe "version number" {
+    BeforeAll {
+        $version = [regex]::Match((Get-Content "$root/install.ps1" -Raw), '\$VersionNumber\s*=\s*"([^"]+)"').Groups[1].Value
+    }
+
+    It "install.ps1 declares a SemVer version" {
+        $version | Should -Match '^\d+\.\d+\.\d+$'
+    }
+
+    It "is the default in schema.json" {
+        (Get-Content "$root/schema.json" -Raw | ConvertFrom-Json).properties.version.default | Should -Be $version
+    }
+
+    It "is the version in the README example" {
+        $readme = Get-ChildItem $root -File | Where-Object Name -ieq 'README.md' | Select-Object -First 1
+        (Get-Content $readme.FullName -Raw) | Should -Match ('"version":\s*"' + [regex]::Escape($version) + '"')
+    }
+
+    It "has a section in CHANGELOG.md" {
+        (Get-Content "$root/CHANGELOG.md" -Raw) | Should -Match ('(?m)^## \[' + [regex]::Escape($version) + '\]')
+    }
+}
