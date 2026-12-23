@@ -196,12 +196,12 @@ Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the tests, 
 
 ## 🙏 Credits
 
-+- **Prompt theme:** `shell-flow.omp.json` is based on the _kushal_ theme that ships with [Oh My Posh](https://ohmyposh.dev) (MIT, © Jan De Dobbeleer).
-+- **Colours:** inspired by the Tokyo Night palette by [enkia](https://github.com/enkia/tokyo-night-vscode-theme).
-+- **Tools:** Oh My Posh, zoxide, eza, bat, fzf, PSFzf, fastfetch and Git are installed from their own sources and are not redistributed here. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-+- **Shader:** `irithyll_snow.hlsl` is written for this project, inspired by the falling snow of Irithyll in Dark Souls III.
-+- **Logos:** AI-generated pixel art made with Google Gemini. No exclusive rights are claimed over them, because AI-generated images may not qualify for copyright and similar images can be generated for others. If a logo resembles an existing character, open an issue and it will be replaced.
-+- **References:** _Bonfire Lit_, _Ashen One_ and _Irithyll_ refer to the Dark Souls series. Shell-Flow is an unofficial fan project and is not affiliated with FromSoftware or Bandai Namco. Dark Souls is a trademark of its owners.
+- **Prompt theme:** `shell-flow.omp.json` is based on the _kushal_ theme that ships with [Oh My Posh](https://ohmyposh.dev) (MIT, © Jan De Dobbeleer).
+- **Colours:** inspired by the Tokyo Night palette by [enkia](https://github.com/enkia/tokyo-night-vscode-theme).
+- **Tools:** Oh My Posh, zoxide, eza, bat, fzf, PSFzf, fastfetch and Git are installed from their own sources and are not redistributed here. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Shader:** `irithyll_snow.hlsl` is written for this project, inspired by the falling snow of Irithyll in Dark Souls III.
+- **Logos:** AI-generated pixel art made with Google Gemini. No exclusive rights are claimed over them, because AI-generated images may not qualify for copyright and similar images can be generated for others. If a logo resembles an existing character, open an issue and it will be replaced.
+- **References:** _Bonfire Lit_, _Ashen One_ and _Irithyll_ refer to the Dark Souls series. Shell-Flow is an unofficial fan project and is not affiliated with FromSoftware or Bandai Namco. Dark Souls is a trademark of its owners.
 
 ## License
 
