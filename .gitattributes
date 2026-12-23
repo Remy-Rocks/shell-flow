@@ -2,3 +2,8 @@
 *.cmd text eol=crlf
 *.bat text eol=crlf
 *.ps1 text eol=lf
+
+tests/ export-ignore
+docs/ export-ignore
+.github/ export-ignore
+shell-flow-theme.gif export-ignore
