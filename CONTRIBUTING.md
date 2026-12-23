@@ -5,7 +5,7 @@ Thanks for helping out. This page explains how to run the tests, what each one c
 ## Before you start
 
 - Windows 10 or 11 with **PowerShell 7.2+** (`pwsh`) and Git.
-- Work on a branch from `dev` (`feat/...`, `fix/...`, `chore/...`) and open a pull request into `dev`. `main` only receives releases.
+- Work on a branch from `dev` (`feature/...`, `refactor/...`, `release/...`) and open a pull request into `dev`. `main` only receives releases.
 - The pull request needs a green **`test`** check before it can be merged.
 
 ## Running the tests
