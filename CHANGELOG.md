@@ -1,56 +1,53 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-Release tags do not use a `v` prefix (e.g. `1.0.0`).
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [0.4.0] - Unreleased
 
 ### Added
 
-- Preset contract (`contracts/preset.schema.json`), valid/invalid examples, documentation (`docs/contracts.md`), and `-Preset <file>` support in `install.ps1` (#15).
-- ADR 0001 documenting the decision for the C# CLI to wrap `install.ps1` (`docs/adr/0001-wrap-the-powershell-engine.md`).
-- `CONTRIBUTING.md` with testing, linting, and release guidelines.
-- Community files: Dependabot config for `github-actions`, pull request template, issue templates, and this changelog.
-- Credits section in `readme.md` covering open-source dependencies and Gemini-generated logos.
+- **Presets:** `install.ps1 -Preset <file>` applies a shareable JSON description of tools and optional components. The file is validated against `contracts/preset.schema.json` before anything is installed. See `docs/contracts.md`.
+- Preset contract with three valid and seventeen invalid example files, which the tests pick up automatically.
+- Decision record `docs/adr/0001-wrap-the-powershell-engine.md`.
+- Pester unit tests for the presets, and extra end-to-end checks (`-Custom`, missing Windows Terminal, `setup.cmd`, `-Preset`).
+- `CONTRIBUTING.md`, `SECURITY.md`, `THIRD_PARTY_NOTICES.md`, a pull request template, issue templates and Dependabot for GitHub Actions.
+- Credits in the README.
 
 ### Changed
 
-- Resized Fastfetch logo PNGs to reduce repository and download zip size.
-- Added `export-ignore` rules in `.gitattributes` for `tests/`, `docs/`, `.github/`, and `shell-flow-theme.gif`.
-- Updated `config/fastfetch/config.jsonc` `$schema` URL to the official Fastfetch JSON schema.
-- Expanded CI triggers to include `release/*` branches and refactored tests (#16).
-- Bumped version to `0.4.0` in `install.ps1`, `schema.json`, and `readme.md`.
+- CI runs lint, unit tests and the end-to-end test as separate jobs, with one `test` check that summarises them.
+- Windows PowerShell 5.1 hands its arguments over to PowerShell 7 correctly, including a single switch and paths with spaces.
+- The download used by the remote install no longer contains tests, docs, workflows & `shell-flow-theme.gif`, see `export-ignore` rules in `.gitattributes`
+- The fastfetch logos were scaled down from about 4-5 MB to about 200 KB each, which makes the remote install download roughly twenty times smaller.
 
 ### Fixed
 
-- Removed UTF-8 BOM from `.gitignore` so the `.bak/` ignore pattern works properly.
-- Aligned tag push command in `CONTRIBUTING.md` with the no-`v` tag convention.
+- `.gitignore` started with an invisible byte order mark, so its first pattern was ignored.
+- The `$schema` URL in the fastfetch configuration pointed to the GitHub home page.
 
 ## [0.3.0] - 2026-12-21
 
 ### Added
 
-- Pester 6.3.0 unit test suite for Git, .NET, System, and Config modules (#5).
-- Aggregate `test` job in GitHub Actions workflow.
+- GitHub Actions workflow with lint and an end-to-end test on a Windows runner.
+- Pester tests for the installer, profile and modules.
 
 ### Changed
 
-- Bumped version to `0.3.0` (#7).
+- Refactored the install flow.
 
 ## [0.2.0] - 2026-12-17
 
 ### Added
 
-- MIT `LICENSE`.
-- Initial end-to-end test script (`tests/Test-ShellFlow.ps1`) and CI workflow.
+- Installer with `-Full`, `-Minimal` and `-Custom` modes and backups of the files it replaces.
+- `config.json` with a JSON schema.
+- Windows Terminal, Git and fastfetch configuration, and the MIT license.
 
 ### Changed
 
-- Refactored and localized installer scripts, updated file links, and improved terminal/Git install logic.
-- Bumped version to `0.2.0`.
+- Modular PowerShell profile with git, .NET and system modules.
+- Refactored and localized install script logic.
 
 [0.4.0]: https://github.com/Remy-Rocks/shell-flow/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/Remy-Rocks/shell-flow/compare/0.2.0...0.3.0

@@ -1,6 +1,8 @@
 ## Summary
 
-<!-- Describe what this PR changes and why. -->
+<!-- A short description. Link the issue if there is one: Closes #123 -->
+
+## Why
 
 ## Type of change
 
@@ -12,18 +14,15 @@
 
 ## Checklist
 
-- [ ] Targeted branch is `dev` (or `main` for a release).
 - [ ] New behaviour has unit tests in `tests/*.Tests.ps1` (bug fixes include a failing-first test).
 - [ ] If `contracts/preset.schema.json` changed, valid/invalid examples were added under `contracts/examples/`.
-- [ ] Ran `Invoke-Pester ./tests -Output Detailed` with Pester 6.3.0 under `pwsh -NoProfile`.
-- [ ] Ran `Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error` with no errors.
+- [ ] README or docs updated where needed
+- [ ] `CHANGELOG.md` updated under the unreleased version
 - [ ] No personal data (names, e-mail addresses, keys, tokens) was added to presets or shared config.
 - [ ] CI check `test` is green.
 
-## Manual test (for installer / release PRs)
+## How I tested
 
-<!-- CI uses a fake winget and cannot judge fonts, prompts, shaders, or real installs.
-     Note the result from a clean Windows account or VM when relevant. -->
-
-- [ ] Tested `install.ps1` (or `setup.cmd`) on a clean Windows account / VM.
-- [ ] Tested `-Preset` with a valid and an invalid example (if applicable).
+- [ ] Unit tests: `pwsh -NoProfile -Command "Import-Module Pester -RequiredVersion 6.3.0; Invoke-Pester ./tests"`
+- [ ] New behaviour has a test (a bug fix starts with a failing test)
+- [ ] Installer changes: tried on a clean Windows account or VM
