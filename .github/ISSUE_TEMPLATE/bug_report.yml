@@ -1,0 +1,71 @@
+name: Bug report
+description: Report a problem with Shell-Flow installation, profile, modules, or presets.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please include enough detail to reproduce it.
+        Do **not** paste personal data, tokens, or private configs.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we reproduce the issue?
+      placeholder: |
+        1. Run `.\install.ps1 -Minimal`
+        2. Open a new Windows Terminal tab
+        3. See error...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Install mode
+      options:
+        - "-Full (default)"
+        - "-Minimal"
+        - "-Custom"
+        - "-Preset"
+        - "setup.cmd"
+        - "One-liner (irm | iex)"
+        - "Not sure / N/A"
+    validations:
+      required: false
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Windows version, PowerShell version (`$PSVersionTable.PSVersion`), and Shell-Flow version/commit.
+      placeholder: "Windows 11 24H2, PowerShell 7.5, Shell-Flow 0.4.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error output / logs
+      description: Paste any relevant terminal output or errors.
+      render: shell
+    validations:
+      required: false

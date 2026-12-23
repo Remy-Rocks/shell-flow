@@ -88,7 +88,7 @@ CI cannot judge real `winget` installs, the font, the prompt or the shader. Befo
 
    ```powershell
    git tag -a 1.0.0 -m "Shell-Flow v1.0.0"
-   git push origin v1.0.0
+   git push origin 1.0.0
    ```
 
 4. Create a GitHub Release from the tag and use _Generate release notes_.

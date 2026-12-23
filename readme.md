@@ -194,6 +194,13 @@ Set `enrichment` to `false` to disable `fastfetch` on startup and the `bonfire` 
 
 Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the tests, what each one covers and how releases work. Short version: run the unit tests with `pwsh -NoProfile`, and leave the end-to-end test to CI.
 
+## 🙏 Credits
+
+- **Fastfetch logos (`config/fastfetch/logos/*.png`):** Generated with [Google Gemini](https://gemini.google.com/). Under Google's Generative AI Terms of Service, Google does not claim ownership of generated output and permits reuse subject to its Prohibited Use Policy. Note that AI-generated images may not be eligible for exclusive copyright protection in all jurisdictions and carry no guarantee of uniqueness.
+- **Prompt & theme:** [Oh My Posh](https://ohmyposh.dev) with a color palette inspired by [Tokyo Night](https://github.com/folke/tokyo-night.nvim).
+- **Font:** [CaskaydiaCove Nerd Font](https://www.nerdfonts.com/) (patched Cascadia Code).
+- **CLI tools:** [`fastfetch`](https://github.com/fastfetch-cli/fastfetch), [`zoxide`](https://github.com/ajeetdsouza/zoxide), [`eza`](https://github.com/eza-community/eza), [`bat`](https://github.com/sharkdp/bat), [`fzf`](https://github.com/junegunn/fzf), and [`PSFzf`](https://github.com/kelleyma49/PSFzf).
+
 ## License
 
 See [LICENSE](LICENSE).
