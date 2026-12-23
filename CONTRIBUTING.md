@@ -87,7 +87,7 @@ CI cannot judge real `winget` installs, the font, the prompt or the shader. Befo
 3. Tag and push from `main`:
 
    ```powershell
-   git tag -a 1.0.0 -m "Shell-Flow v1.0.0"
+   git tag -a 1.0.0 -m "Shell-Flow 1.0.0"
    git push origin 1.0.0
    ```
 
