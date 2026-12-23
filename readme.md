@@ -190,6 +190,10 @@ Set `enrichment` to `false` to disable `fastfetch` on startup and the `bonfire` 
     └── modules/          # dotnet.ps1, git.ps1, system.ps1
 ```
 
+## 🤝 Contributing
+
+Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the tests, what each one covers and how releases work. Short version: run the unit tests with `pwsh -NoProfile`, and leave the end-to-end test to CI.
+
 ## License
 
 See [LICENSE](LICENSE).
