@@ -205,4 +205,4 @@ Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the tests, 
 
 ## License
 
-See [LICENSE](LICENSE).
+The code is released under the [MIT License](LICENSE). Third-party material is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
