@@ -13,9 +13,9 @@ if ($PSVersionTable.PSVersion -lt [version]'7.2') {
         # Rebuild the arguments by hand: splatting a hashtable into a native command mangles values
         # @() keeps a single argument an array; splatting a lone string would pass it character by character
         $forward = @(foreach ($key in $PSBoundParameters.Keys) {
-            "-$key"
-            if ($PSBoundParameters[$key] -isnot [switch]) { [string]$PSBoundParameters[$key] }
-        })
+                "-$key"
+                if ($PSBoundParameters[$key] -isnot [switch]) { [string]$PSBoundParameters[$key] }
+            })
         & $pwsh.Source -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath @forward
         exit $LASTEXITCODE
     }
@@ -42,7 +42,7 @@ $ModulesDir = "$ConfigDir\modules"
 $GitDir = "$ConfigDir\git"
 $FastfetchDir = "$HOME\.config\fastfetch"
 
-$VersionNumber = "0.3.0"
+$VersionNumber = "0.4.0"
 
 #endregion 
 

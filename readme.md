@@ -161,7 +161,7 @@ The file is validated against [`contracts/preset.schema.json`](contracts/preset.
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/remy-rocks/shell-flow/main/schema.json",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "sourceUrl": "https://raw.githubusercontent.com/remy-rocks/shell-flow/main",
   "features": {
     "enrichment": true
