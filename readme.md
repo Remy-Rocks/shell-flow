@@ -196,10 +196,12 @@ Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the tests, 
 
 ## 🙏 Credits
 
-- **Fastfetch logos (`config/fastfetch/logos/*.png`):** Generated with [Google Gemini](https://gemini.google.com/). Under Google's Generative AI Terms of Service, Google does not claim ownership of generated output and permits reuse subject to its Prohibited Use Policy. Note that AI-generated images may not be eligible for exclusive copyright protection in all jurisdictions and carry no guarantee of uniqueness.
-- **Prompt & theme:** [Oh My Posh](https://ohmyposh.dev) with a color palette inspired by [Tokyo Night](https://github.com/folke/tokyo-night.nvim).
-- **Font:** [CaskaydiaCove Nerd Font](https://www.nerdfonts.com/) (patched Cascadia Code).
-- **CLI tools:** [`fastfetch`](https://github.com/fastfetch-cli/fastfetch), [`zoxide`](https://github.com/ajeetdsouza/zoxide), [`eza`](https://github.com/eza-community/eza), [`bat`](https://github.com/sharkdp/bat), [`fzf`](https://github.com/junegunn/fzf), and [`PSFzf`](https://github.com/kelleyma49/PSFzf).
++- **Prompt theme:** `shell-flow.omp.json` is based on the _kushal_ theme that ships with [Oh My Posh](https://ohmyposh.dev) (MIT, © Jan De Dobbeleer).
++- **Colours:** inspired by the Tokyo Night palette by [enkia](https://github.com/enkia/tokyo-night-vscode-theme).
++- **Tools:** Oh My Posh, zoxide, eza, bat, fzf, PSFzf, fastfetch and Git are installed from their own sources and are not redistributed here. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
++- **Shader:** `irithyll_snow.hlsl` is written for this project, inspired by the falling snow of Irithyll in Dark Souls III.
++- **Logos:** AI-generated pixel art made with Google Gemini. No exclusive rights are claimed over them, because AI-generated images may not qualify for copyright and similar images can be generated for others. If a logo resembles an existing character, open an issue and it will be replaced.
++- **References:** _Bonfire Lit_, _Ashen One_ and _Irithyll_ refer to the Dark Souls series. Shell-Flow is an unofficial fan project and is not affiliated with FromSoftware or Bandai Namco. Dark Souls is a trademark of its owners.
 
 ## License
 

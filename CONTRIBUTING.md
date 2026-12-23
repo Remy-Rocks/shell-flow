@@ -82,7 +82,7 @@ CI cannot judge real `winget` installs, the font, the prompt or the shader. Befo
 
 ## Releasing
 
-1. Update the version everywhere it appears: `$VersionNumber` in `install.ps1`, the default in `schema.json` and the example in the README. `git grep -n "<old version>"` shows what is left.
+1. Update the version everywhere it appears: `$VersionNumber` in `install.ps1`, the default in `schema.json` and the example in the README. Add a section for it to `CHANGELOG.md`. The unit tests fail if one of these is out of step.
 2. Pull request from `dev` into `main`, wait for a green `test`.
 3. Tag and push from `main`:
 
