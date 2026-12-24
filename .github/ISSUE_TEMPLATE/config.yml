@@ -1,0 +1,5 @@
++blank_issues_enabled: false
++contact_links:
++  - name: Ideas and questions
++    url: https://github.com/Remy-Rocks/shell-flow/discussions
++    about: Share ideas for new features or ask how something works.

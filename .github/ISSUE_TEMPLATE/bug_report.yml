@@ -1,0 +1,76 @@
++name: Bug report
++description: Something does not work as described
++labels: [bug]
++body:
++  - type: markdown
++    attributes:
++      value: |
++        Thanks for reporting. The more precise you are, the faster this gets fixed.
++        **Do not paste secrets** (tokens, keys, e-mail addresses) from your configuration.
++  - type: textarea
++    id: what-happened
++    attributes:
++      label: What happened?
++      description: What did you do, what did you expect, and what happened instead?
++    validations:
++      required: true
++  - type: textarea
++    id: steps
++    attributes:
++      label: Steps to reproduce
++      placeholder: |
++        1. Run ...
++        2. Open a new terminal tab
++        3. See the error
++    validations:
++      required: true
++  - type: dropdown
++    id: install-method
++    attributes:
++      label: How did you install Shell-Flow?
++      options:
++        - irm | iex (one-liner)
++        - setup.cmd
++        - Clone and install.ps1
++        - Preset (-Preset)
++        - I am not sure
++    validations:
++      required: true
++  - type: dropdown
++    id: mode
++    attributes:
++      label: Installation mode
++      - "-Full (default)"
+        - "-Minimal"
+        - "-Custom"
+        - "-Preset"
+        - "Not sure / N/A"
++  - type: input
++    id: windows
++    attributes:
++      label: Windows version
++      description: Run `winver`, e.g. Windows 11 24H2
++    validations:
++      required: true
++  - type: input
++    id: powershell
++    attributes:
++      label: PowerShell version
++      description: Run `$PSVersionTable.PSVersion` in `pwsh`
++    validations:
++      required: true
++  - type: textarea
++    id: output
++    attributes:
++      label: Output or error messages
++      description: Paste the text, not a screenshot.
++      render: shell
++  - type: checkboxes
++    id: checks
++    attributes:
++      label: Before submitting
++      options:
++        - label: I searched the existing issues
++          required: true
++        - label: I removed personal data from anything I pasted
++          required: true
