@@ -22,7 +22,7 @@ It will install PowerShell 7 via `winget` if missing and launch `install.ps1`.
 ### Option B: One-liner (if you already have PowerShell 7.2+)
 
 ```powershell
-irm [https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main/install.ps1](https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main/install.ps1) | iex
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main/install.ps1)))
 ```
 
 If needed, the script will install PowerShell 7 first and continue inside it.
@@ -47,7 +47,7 @@ Running without a flag opens an interactive selection menu. With a flag:
 ```powershell
 .\setup.cmd -Minimal
 # or directly from GitHub
-& ([scriptblock]::Create((irm [https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main/install.ps1](https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main/install.ps1)))) -Minimal
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main/install.ps1))) -Minimal
 ```
 
 ### Requirements
@@ -190,7 +190,7 @@ If a template manifest specifies a `preset` slug, `newproj` prints it as a recom
 ```json
 {
   "$schema": "[https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main/schema.json](https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main/schema.json)",
-  "version": "0.5.0",
+  "version": "0.4.0",
   "sourceUrl": "[https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main](https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main)",
   "features": {
     "enrichment": true
