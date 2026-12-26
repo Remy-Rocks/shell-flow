@@ -58,9 +58,12 @@ Describe 'Read-ShellFlowTemplate' {
     }
 
     It 'rejects case-insensitive duplicate variant names' {
+        $lax = Join-Path (New-TempCase) 'lax.schema.json'
+        Set-Content $lax '{}'
         $path = Join-Path (New-TempCase) 'template.json'
         Set-Content $path '{"schemaVersion":"1.0.0","name":"dup-var","variants":{"api":{},"API":{}}}'
-        { Read-ShellFlowTemplate -ManifestPath $path -SchemaPath $schema } | Should -Throw '*Duplicate*'
+        { Read-ShellFlowTemplate -ManifestPath $path -SchemaPath $schema } | Should -Throw '*not valid*'
+        { Read-ShellFlowTemplate -ManifestPath $path -SchemaPath $lax } | Should -Throw '*Duplicate*'
     }
 }
 
