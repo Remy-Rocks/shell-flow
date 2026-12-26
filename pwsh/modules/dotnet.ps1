@@ -17,11 +17,27 @@ if (Get-Command dotnet -ErrorAction SilentlyContinue) {
 
     # Temporary C# Sandbox
     function scratch {
-        $dir = "$env:TEMP\csharp-scratch-$(Get-Random)"
+        $dir = Join-Path ([System.IO.Path]::GetTempPath()) "csharp-scratch-$([Guid]::NewGuid())"
         dotnet new console -o $dir | Out-Null
-        Set-Location $dir
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $dir)) {
+            Write-Error "Failed to create scratch project."
+            return
+        }
+
+        Set-Location -LiteralPath $dir
         dotnet new sln -n Scratch | Out-Null
-        dotnet sln add (Get-ChildItem *.csproj).FullName | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "Failed to create Scratch solution in '$dir'."
+            return
+        }
+
+        $csproj = Get-ChildItem -LiteralPath $dir -Filter *.csproj | Select-Object -First 1
+        if ($csproj) {
+            dotnet sln add $csproj.FullName | Out-Null
+            if ($LASTEXITCODE -ne 0) {
+                Write-Warning "Created project in '$dir', but could not add '$($csproj.Name)' to the solution."
+            }
+        }
         sln
     }
 }
