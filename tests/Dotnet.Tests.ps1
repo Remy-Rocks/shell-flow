@@ -5,7 +5,6 @@ BeforeDiscovery {
 BeforeAll {
     $root = Split-Path $PSScriptRoot
     if (-not $env:TEMP) { $env:TEMP = [IO.Path]::GetTempPath() }
-    # Stub, so the shortcuts register even on a machine without the SDK
     if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { function dotnet { } }
     . "$root/pwsh/modules/dotnet.ps1"
 
@@ -18,7 +17,7 @@ BeforeAll {
 
 AfterAll { Remove-Variable SFDotnetArgs -Scope Global -ErrorAction SilentlyContinue }
 
-Describe "dotnet shortcuts" {
+Describe 'dotnet shortcuts' {
     BeforeEach {
         $global:SFDotnetArgs = $null
         Mock dotnet { $global:SFDotnetArgs = @($args) }
@@ -34,7 +33,7 @@ Describe "dotnet shortcuts" {
         ($global:SFDotnetArgs -join ' ') | Should -Be $Expected
     }
 
-    It "<Command> forwards extra arguments" -ForEach @(
+    It '<Command> forwards extra arguments' -ForEach @(
         @{ Command = 'dr' }, @{ Command = 'dw' }, @{ Command = 'dt' }, @{ Command = 'db' }
     ) {
         & $Command --configuration Release
@@ -42,7 +41,7 @@ Describe "dotnet shortcuts" {
     }
 }
 
-Describe "sln" {
+Describe 'sln' {
     BeforeEach {
         Mock Start-Process { }
         $case = New-Case
@@ -50,38 +49,53 @@ Describe "sln" {
     }
     AfterEach { Pop-Location }
 
-    It "opens a .sln file" {
+    It 'opens a .sln file' {
         New-Item Demo.sln -ItemType File | Out-Null
         sln 6>&1 | Out-Null
         Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -like '*Demo.sln' }
     }
 
-    It "opens a .slnx file" {
+    It 'opens a .slnx file' {
         New-Item Demo.slnx -ItemType File | Out-Null
         sln 6>&1 | Out-Null
         Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -like '*Demo.slnx' }
     }
 
-    It "tells the user when there is no solution" {
+    It 'tells the user when there is no solution' {
         New-Item App.csproj -ItemType File | Out-Null
         (sln 6>&1 | Out-String) | Should -Match '\.sln'
         Should -Invoke Start-Process -Times 0 -Exactly
     }
 
-    It "picks the first solution alphabetically when there are several" {
+    It 'picks the first solution alphabetically when there are several' {
         New-Item B.sln, A.sln -ItemType File | Out-Null
         sln 6>&1 | Out-Null
         Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -like '*A.sln' }
     }
 
-    It "finds a solution two folders down" {
+    It 'prefers a root solution over a nested one' {
+        New-Item -ItemType Directory 'sub' -Force | Out-Null
+        New-Item 'sub/A.sln' -ItemType File | Out-Null
+        New-Item 'Z.sln' -ItemType File | Out-Null
+        sln 6>&1 | Out-Null
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -like '*Z.sln' }
+    }
+
+    It 'ignores bin, obj, node_modules, and .git folders' {
+        New-Item -ItemType Directory 'bin', 'obj', 'node_modules', '.git' -Force | Out-Null
+        New-Item 'bin/Fake.sln', 'obj/Fake.sln', 'node_modules/Fake.sln', '.git/Fake.sln' -ItemType File | Out-Null
+        sln 6>&1 | Out-Null
+        Should -Invoke Start-Process -Times 0 -Exactly
+    }
+
+    It 'finds a solution two folders down' {
         New-Item -ItemType Directory 'one/two' -Force | Out-Null
         New-Item 'one/two/Deep.sln' -ItemType File | Out-Null
         sln 6>&1 | Out-Null
         Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -like '*Deep.sln' }
     }
 
-    It "does not search deeper than two folders" {
+    It 'does not search deeper than two folders' {
         New-Item -ItemType Directory 'one/two/three' -Force | Out-Null
         New-Item 'one/two/three/TooDeep.sln' -ItemType File | Out-Null
         sln 6>&1 | Out-Null
@@ -89,8 +103,25 @@ Describe "sln" {
     }
 }
 
-# The module builds its temp path with a backslash, so this only works on Windows
-Describe "scratch" -Skip:(-not ($hasDotnet -and $IsWindows)) {
+Describe 'scratch guard' {
+    It 'aborts without creating a solution in cwd if dotnet new console fails' {
+        $case = New-Case
+        Push-Location $case
+        try {
+            $script:calls = @()
+            Mock dotnet {
+                $script:calls += ($args -join ' ')
+                $global:LASTEXITCODE = 1
+            }
+            scratch 2>&1 | Out-Null
+            $script:calls | Should -HaveCount 1
+            $script:calls[0] | Should -Match '^new console'
+        }
+        finally { Pop-Location }
+    }
+}
+
+Describe 'scratch' -Skip:(-not ($hasDotnet -and $IsWindows)) {
     BeforeAll {
         $oldTemp = $env:TEMP
         $env:TEMP = Join-Path $TestDrive 'tmp'
@@ -98,7 +129,7 @@ Describe "scratch" -Skip:(-not ($hasDotnet -and $IsWindows)) {
     }
     AfterAll { $env:TEMP = $oldTemp }
 
-    It "creates a console project with a solution and opens it" {
+    It 'creates a console project with a solution and opens it' {
         Mock Start-Process { }
         Push-Location $TestDrive
         try { scratch 6>&1 | Out-Null }
@@ -106,7 +137,7 @@ Describe "scratch" -Skip:(-not ($hasDotnet -and $IsWindows)) {
         Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -match 'Scratch\.slnx?$' }
     }
 
-    It "can be run repeatedly without clashing" {
+    It 'can be run repeatedly without clashing' {
         Mock Start-Process { }
         $before = @(Get-ChildItem $env:TEMP -Directory -Filter 'csharp-scratch-*').Count
         Push-Location $TestDrive

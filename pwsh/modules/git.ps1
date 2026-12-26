@@ -2,24 +2,24 @@
 
 if (Get-Command git -ErrorAction SilentlyContinue) {
     function gs { git status @args }
-    
+
     function ga {
         if ($args) { git add @args }
         else { git add . }
     }
-    
+
     function commit {
         if (-not $args) {
-            Write-Host "Add a message when committing" -ForegroundColor Yellow
+            Write-Host 'Add a message when committing' -ForegroundColor Yellow
             return
         }
-        git commit -m "$args"
+        git commit -m ($args -join ' ')
     }
 
     function push { git push @args }
-    function pull { git pull @args } 
+    function pull { git pull @args }
     function check { git checkout @args }
-    
+
     function glog {
         param(
             [switch]$s,
@@ -29,27 +29,46 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
 
         $gitArgs = @('log', '--decorate', '--graph', '--oneline')
         if ($s) { $gitArgs += '--simplify-by-decoration' }
+        if ($rest) { $gitArgs += $rest }
 
-        git @gitArgs @rest
+        git @gitArgs
     }
 
-    # Shared helper with closure for branch and tag completion
+    # Shared helpers (OrdinalIgnoreCase avoids treating '[' or '*' as wildcards)
     $gitRefs = {
-        param($word)
-        git for-each-ref --format="%(refname:short)" refs/heads refs/remotes refs/tags 2>$null |
-        Where-Object { $_ -like "$word*" } |
+        param([string]$word)
+        git for-each-ref --format='%(refname:short)' refs/heads refs/remotes refs/tags 2>$null |
+        Where-Object { $_ -and $_.StartsWith($word, [System.StringComparison]::OrdinalIgnoreCase) } |
+        Sort-Object -Unique |
         ForEach-Object {
             [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
         }
     }.GetNewClosure()
 
-    # Functions without a param block behave like native commands
-    Register-ArgumentCompleter -Native -CommandName check, push, pull -ScriptBlock {
+    $gitRemoteOrRefs = {
+        param([string]$word)
+        $candidates = @(
+            git remote 2>$null
+            git for-each-ref --format='%(refname:short)' refs/heads refs/tags 2>$null
+        )
+        $candidates |
+        Where-Object { $_ -and $_.StartsWith($word, [System.StringComparison]::OrdinalIgnoreCase) } |
+        Sort-Object -Unique |
+        ForEach-Object {
+            [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+        }
+    }.GetNewClosure()
+
+    Register-ArgumentCompleter -Native -CommandName check -ScriptBlock {
         param($wordToComplete, $commandAst, $cursorPosition)
         & $gitRefs $wordToComplete
     }.GetNewClosure()
 
-    # Function with an explicit param block uses -ParameterName
+    Register-ArgumentCompleter -Native -CommandName push, pull -ScriptBlock {
+        param($wordToComplete, $commandAst, $cursorPosition)
+        & $gitRemoteOrRefs $wordToComplete
+    }.GetNewClosure()
+
     Register-ArgumentCompleter -CommandName glog -ParameterName rest -ScriptBlock {
         param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
         & $gitRefs $wordToComplete

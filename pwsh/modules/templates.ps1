@@ -1,8 +1,16 @@
 # PowerShell Module for Clean Project Scaffolding (newproj)
 
-$script:SfConfigDir = if ($ShellFlowDir) { $ShellFlowDir } else { Join-Path $HOME '.config\shell-flow' }
-$script:SfTemplatesRegistryPath = Join-Path $script:SfConfigDir 'templates.json'
-$script:SfTemplateSchemaPath = Join-Path $script:SfConfigDir 'contracts\template.schema.json'
+if (-not (Get-Command Get-ShellFlowPaths -ErrorAction SilentlyContinue)) {
+    $sfLib = Join-Path (Split-Path $PSScriptRoot -Parent) 'lib/common.ps1'
+    if (-not (Test-Path -LiteralPath $sfLib)) {
+        $sfLib = [System.IO.Path]::Combine($HOME, '.config', 'shell-flow', 'lib', 'common.ps1')
+    }
+    if (Test-Path -LiteralPath $sfLib) { . $sfLib }
+}
+
+$script:SfDefaultPaths = Get-ShellFlowPaths
+$script:SfTemplatesRegistryPath = $script:SfDefaultPaths.TemplatesRegistryPath
+$script:SfTemplateSchemaPath = $script:SfDefaultPaths.TemplateSchemaPath
 $script:SfReservedActions = @('list', 'save', 'rm', 'init')
 
 #region Helpers
@@ -41,58 +49,31 @@ function Test-ShellFlowProjectName {
     if ([string]::IsNullOrWhiteSpace($Name) -or $Name -match '[\r\n]') { return $false }
     if ($Name -in @('.', '..')) { return $false }
     if ($Name.EndsWith('.') -or $Name.EndsWith(' ')) { return $false }
-    return ($Name -match '^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$')
+    $Name -match '^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$'
 }
 
 function Test-ShellFlowGitHubRepo {
     param([string]$Repo)
     if ($Repo -notmatch '^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$') { return $false }
-    return ($Matches[1] -notin @('.', '..') -and $Matches[2] -notin @('.', '..'))
+    ($Matches[1] -notin @('.', '..') -and $Matches[2] -notin @('.', '..'))
 }
 
-function Resolve-ShellFlowSafeChildPath {
-    param(
-        [Parameter(Mandatory)][string]$RootPath,
-        [Parameter(Mandatory)][string]$RelativePath
-    )
-
-    if ([string]::IsNullOrWhiteSpace($RelativePath) -or $RelativePath -match '[\r\n]') {
-        throw "Invalid relative path: '$RelativePath'."
+function Resolve-ShellFlowUserPath {
+    param([Parameter(Mandatory)][string]$Path)
+    if ([System.IO.Path]::IsPathRooted($Path)) {
+        return [System.IO.Path]::GetFullPath($Path)
     }
-    if ([System.IO.Path]::IsPathRooted($RelativePath) -or $RelativePath -match '^[A-Za-z]:' -or $RelativePath.Contains('\')) {
-        throw "Path must be relative with forward slashes: '$RelativePath'."
-    }
-
-    $fullRoot = [System.IO.Path]::GetFullPath($RootPath)
-    if (-not $fullRoot.EndsWith([System.IO.Path]::DirectorySeparatorChar)) {
-        $fullRoot += [System.IO.Path]::DirectorySeparatorChar
-    }
-
-    $fullTarget = [System.IO.Path]::GetFullPath((Join-Path $fullRoot $RelativePath.Replace('/', [System.IO.Path]::DirectorySeparatorChar)))
-    $comparison = if ($IsWindows) { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }
-
-    if (-not $fullTarget.StartsWith($fullRoot, $comparison)) {
-        throw "Path escapes root directory: '$RelativePath'."
-    }
-
-    if (Test-Path -LiteralPath $fullTarget) {
-        $item = Get-Item -LiteralPath $fullTarget -Force
-        if ($item.LinkType) {
-            throw "Refusing to follow symlink or junction: '$RelativePath'."
-        }
-    }
-
-    $fullTarget
+    [System.IO.Path]::GetFullPath((Join-Path (Get-Location).Path $Path))
 }
 
 function Read-ShellFlowRegistry {
     param([Parameter(Mandatory)][string]$Path)
 
-    if (-not (Test-Path -LiteralPath $Path)) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
         return [ordered]@{ schemaVersion = '1.0.0'; templates = [ordered]@{} }
     }
 
-    $data = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json -AsHashtable
+    $data = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
     if (-not $data -or -not $data.ContainsKey('templates') -or $null -eq $data.templates) {
         return [ordered]@{ schemaVersion = '1.0.0'; templates = [ordered]@{} }
     }
@@ -105,9 +86,7 @@ function Save-ShellFlowRegistry {
         [Parameter(Mandatory)][hashtable]$Registry
     )
 
-    $dir = Split-Path -Path $Path -Parent
-    New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    $Registry | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $Path -Encoding UTF8
+    Set-ShellFlowFileAtomic -Path $Path -Content ($Registry | ConvertTo-Json -Depth 5)
 }
 
 function Read-ShellFlowTemplate {
@@ -116,18 +95,7 @@ function Read-ShellFlowTemplate {
         [Parameter(Mandatory)][string]$SchemaPath
     )
 
-    if (-not (Test-Path -LiteralPath $SchemaPath)) {
-        throw "Template schema not found: '$SchemaPath'. Run shellup or pass -SchemaPath."
-    }
-
-    $json = Get-Content -LiteralPath $ManifestPath -Raw
-    $problems = $null
-    if (-not (Test-Json -Json $json -SchemaFile $SchemaPath -ErrorVariable problems -ErrorAction SilentlyContinue)) {
-        $details = ($problems | ForEach-Object { $_.Exception.Message }) -join "`n  "
-        throw "template.json is not valid:`n  $details"
-    }
-
-    $manifest = $json | ConvertFrom-Json -AsHashtable
+    $manifest = Read-ShellFlowValidatedJson -Path $ManifestPath -SchemaPath $SchemaPath -Label 'template.json' -AsHashtable
 
     # Semantic checks that JSON Schema cannot express
     if ($manifest.ContainsKey('variants')) {
@@ -195,12 +163,12 @@ function Resolve-ShellFlowTemplateRef {
     }
 
     if ($Spec.StartsWith('local:')) {
-        $localPath = $Spec.Substring(6)
+        $localPath = Resolve-ShellFlowUserPath -Path $Spec.Substring(6)
         if (-not (Test-Path -LiteralPath $localPath -PathType Container)) {
             throw "Local template folder not found: '$localPath'."
         }
         $result.Kind = 'local'
-        $result.Location = [System.IO.Path]::GetFullPath($localPath)
+        $result.Location = $localPath
         $result.Variant = $ExplicitVariant
         return [pscustomobject]$result
     }
@@ -228,7 +196,7 @@ function Select-ShellFlowTemplateAlias {
 
     $keys = @($Registry.templates.Keys | Sort-Object)
     if ($keys.Count -eq 0) {
-        throw "No saved templates yet. Add one with: newproj save <alias> <gh:owner/repo | local:path>"
+        throw 'No saved templates yet. Add one with: newproj save <alias> <gh:owner/repo | local:path>'
     }
 
     $lines = foreach ($k in $keys) {
@@ -255,7 +223,7 @@ function Select-ShellFlowTemplateAlias {
         $v = if ($e.defaultVariant) { ":$($e.defaultVariant)" } else { '' }
         return "$($keys[$idx - 1])$v"
     }
-    return $null
+    $null
 }
 
 function Test-ShellFlowPathMatchesCleanup {
@@ -271,7 +239,7 @@ function Test-ShellFlowPathMatchesCleanup {
             return $true
         }
     }
-    return $false
+    $false
 }
 
 function Test-ShellFlowPathMatchesAnyGlob {
@@ -286,7 +254,7 @@ function Test-ShellFlowPathMatchesAnyGlob {
             return $true
         }
     }
-    return $false
+    $false
 }
 
 function Build-ShellFlowProjectPlan {
@@ -358,7 +326,6 @@ function Build-ShellFlowProjectPlan {
         if ($file.LinkType) { throw "Refusing to copy symlink in template: '$($file.FullName)'." }
         $rel = [System.IO.Path]::GetRelativePath($StagingRoot, $file.FullName).Replace('\', '/')
 
-        # Always skip any .git folder inside a local template
         if ($rel -eq '.git' -or $rel.StartsWith('.git/')) { continue }
 
         if (Test-ShellFlowPathMatchesCleanup -RelativePosixPath $rel -CleanupPaths $cleanupList) {
@@ -403,28 +370,28 @@ function Build-ShellFlowProjectPlan {
         }
     }
 
-    # Resolve placeholder tokens in destination paths
+    # Resolve placeholder tokens in destination paths and guard against collisions
+    $comparer = if ($IsWindows) { [System.StringComparer]::OrdinalIgnoreCase } else { [System.StringComparer]::Ordinal }
+    $seenDests = [System.Collections.Generic.HashSet[string]]::new($comparer)
     $finalFiles = [System.Collections.Generic.List[object]]::new()
     $renamedPaths = 0
+
     foreach ($item in $fileMap.Values) {
         $destRel = $item.DestRel
         foreach ($token in $placeholders.Keys) {
             $destRel = $destRel.Replace($token, $tokenValues[$placeholders[$token]])
+        }
+        if (-not $seenDests.Add($destRel)) {
+            throw "Destination collision after placeholder expansion: '$destRel'."
         }
         if ($destRel -ne $item.DestRel) { $renamedPaths++ }
         $item.DestRel = $destRel
         $finalFiles.Add($item)
     }
 
-    $preset = if ($variantCfg -and $variantCfg.preset) {
-        $variantCfg.preset
-    }
-    elseif ($Manifest -and $Manifest.preset) {
-        $Manifest.preset
-    }
-    else {
-        $null
-    }
+    $preset = if ($variantCfg -and $variantCfg.preset) { $variantCfg.preset }
+    elseif ($Manifest -and $Manifest.preset) { $Manifest.preset }
+    else { $null }
 
     [pscustomobject]@{
         Variant      = $selectedVariantName
@@ -464,7 +431,7 @@ function newproj {
     # Subcommand: list
     if ($First -eq 'list') {
         if ($registry.templates.Count -eq 0) {
-            Write-Host "No saved templates yet. Use: newproj save <alias> <gh:owner/repo | local:path>" -ForegroundColor Yellow
+            Write-Host 'No saved templates yet. Use: newproj save <alias> <gh:owner/repo | local:path>' -ForegroundColor Yellow
             return
         }
         $registry.templates.Keys | Sort-Object | ForEach-Object {
@@ -485,7 +452,7 @@ function newproj {
         $alias = $Second
         $rawSource = $Third
         if (-not $alias -or -not $rawSource) {
-            Write-Host "Usage: newproj save <alias> <gh:owner/repo | local:path | .> [-Variant <v>] [-Branch <b>] [-Description <d>]" -ForegroundColor Yellow
+            Write-Host 'Usage: newproj save <alias> <gh:owner/repo | local:path | .> [-Variant <v>] [-Branch <b>] [-Description <d>]' -ForegroundColor Yellow
             return
         }
         if ($alias -in $script:SfReservedActions -or $alias -notmatch '^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$') {
@@ -497,8 +464,9 @@ function newproj {
             $rawSource = "local:$((Get-Location).Path)"
         }
         elseif (-not $rawSource.StartsWith('gh:') -and -not $rawSource.StartsWith('local:')) {
-            if (Test-Path -LiteralPath $rawSource -PathType Container) {
-                $rawSource = "local:$([System.IO.Path]::GetFullPath($rawSource))"
+            $resolvedDir = Resolve-ShellFlowUserPath -Path $rawSource
+            if (Test-Path -LiteralPath $resolvedDir -PathType Container) {
+                $rawSource = "local:$resolvedDir"
             }
             else {
                 Write-Error "Source must start with 'gh:' or 'local:', or point to an existing folder."
@@ -514,12 +482,12 @@ function newproj {
             }
         }
         else {
-            $dirPath = $rawSource.Substring(6)
+            $dirPath = Resolve-ShellFlowUserPath -Path $rawSource.Substring(6)
             if (-not (Test-Path -LiteralPath $dirPath -PathType Container)) {
                 Write-Error "Local folder not found: '$dirPath'."
                 return
             }
-            $rawSource = "local:$([System.IO.Path]::GetFullPath($dirPath))"
+            $rawSource = "local:$dirPath"
         }
 
         $entry = [ordered]@{ source = $rawSource }
@@ -536,7 +504,7 @@ function newproj {
     # Subcommand: rm <alias>
     if ($First -eq 'rm') {
         if (-not $Second) {
-            Write-Host "Usage: newproj rm <alias>" -ForegroundColor Yellow
+            Write-Host 'Usage: newproj rm <alias>' -ForegroundColor Yellow
             return
         }
         if (-not $registry.templates.ContainsKey($Second)) {
@@ -562,9 +530,9 @@ function newproj {
         if ($defaultName.Length -lt 3) { $defaultName = "$defaultName-tpl" }
         $nameInput = Read-Host "Template slug [$defaultName]"
         $tplName = if ($nameInput) { $nameInput } else { $defaultName }
-        $tplDesc = Read-Host "Short description (optional)"
-        $tplPreset = Read-Host "Shell-Flow preset slug (optional, e.g. school-dotnet)"
-        $variantsRaw = Read-Host "Variants, comma-separated (optional, e.g. api,worker,minimal)"
+        $tplDesc = Read-Host 'Short description (optional)'
+        $tplPreset = Read-Host 'Shell-Flow preset slug (optional, e.g. school-dotnet)'
+        $variantsRaw = Read-Host 'Variants, comma-separated (optional, e.g. api,worker,minimal)'
 
         $manifestObj = [ordered]@{
             schemaVersion = '1.0.0'
@@ -592,9 +560,9 @@ function newproj {
             $manifestObj['variants'] = $variantsMap
         }
 
-        $manifestObj | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestOut -Encoding UTF8
+        Set-ShellFlowFileAtomic -Path $manifestOut -Content ($manifestObj | ConvertTo-Json -Depth 6)
 
-        if (Test-Path -LiteralPath $SchemaPath) {
+        if (Test-Path -LiteralPath $SchemaPath -PathType Leaf) {
             try {
                 Read-ShellFlowTemplate -ManifestPath $manifestOut -SchemaPath $SchemaPath | Out-Null
                 Write-Host "Created and validated $manifestOut" -ForegroundColor Green
@@ -609,7 +577,7 @@ function newproj {
         return
     }
 
-    # Main flow: create project from template
+    # Main flow: scaffold a project from a template
     $templateSpec = $null
     $projectName = $null
 
@@ -633,7 +601,7 @@ function newproj {
         return
     }
 
-    $targetDir = Join-Path ([System.IO.Path]::GetFullPath($Destination)) $projectName
+    $targetDir = Join-Path (Resolve-ShellFlowUserPath -Path $Destination) $projectName
     if (-not $DryRun -and (Test-Path -LiteralPath $targetDir)) {
         Write-Error "Target folder already exists: '$targetDir'."
         return
@@ -641,20 +609,21 @@ function newproj {
 
     $tempDir = $null
     $createdTarget = $false
+    $filesCompleted = $false
 
     try {
         $ref = Resolve-ShellFlowTemplateRef -Spec $templateSpec -Registry $registry -ExplicitVariant $Variant -ExplicitBranch $Branch
 
         if ($ref.Kind -eq 'gh') {
-            $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) "shell-flow-tpl-$([Guid]::NewGuid())"
+            $tempDir = Join-Path (Get-ShellFlowTempRoot) "shell-flow-tpl-$([Guid]::NewGuid())"
             $zipPath = Join-Path $tempDir 'template.zip'
             $extractDir = Join-Path $tempDir 'extract'
-            New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
+            New-Item -ItemType Directory -Force -Path $tempDir -ErrorAction Stop | Out-Null
 
             $zipUrl = "https://github.com/$($ref.Location)/archive/refs/heads/$($ref.Branch).zip"
             Write-Host "Downloading $($ref.Location)@$($ref.Branch)..." -ForegroundColor Cyan
-            Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -ErrorAction Stop
-            Expand-Archive -LiteralPath $zipPath -DestinationPath $extractDir -Force
+            Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -TimeoutSec 30 -ErrorAction Stop
+            Expand-Archive -LiteralPath $zipPath -DestinationPath $extractDir -Force -ErrorAction Stop
             $stagingRoot = (Get-ChildItem -LiteralPath $extractDir -Directory | Select-Object -First 1).FullName
         }
         else {
@@ -664,7 +633,7 @@ function newproj {
 
         $manifestPath = Join-Path $stagingRoot 'template.json'
         $manifest = $null
-        if (Test-Path -LiteralPath $manifestPath) {
+        if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
             $manifest = Read-ShellFlowTemplate -ManifestPath $manifestPath -SchemaPath $SchemaPath
         }
 
@@ -689,86 +658,127 @@ function newproj {
             return
         }
 
-        New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
+        # Validate all destination paths and pre-create every parent folder before copying
+        $resolvedWrites = foreach ($item in $plan.Files) {
+            [pscustomobject]@{
+                SourcePath = $item.SourcePath
+                DestPath   = Resolve-ShellFlowSafeChildPath -RootPath $targetDir -RelativePath $item.DestRel
+            }
+        }
+
+        New-Item -ItemType Directory -Force -Path $targetDir -ErrorAction Stop | Out-Null
         $createdTarget = $true
+
+        $parentDirs = @(
+            $resolvedWrites |
+            ForEach-Object { [System.IO.Path]::GetDirectoryName($_.DestPath) } |
+            Where-Object { $_ } |
+            Select-Object -Unique
+        )
+        foreach ($dir in $parentDirs) {
+            New-Item -ItemType Directory -Force -Path $dir -ErrorAction Stop | Out-Null
+        }
 
         $hasPlaceholders = ($plan.Placeholders.Count -gt 0)
         $contentReplacements = 0
 
-        foreach ($item in $plan.Files) {
-            $destPath = Resolve-ShellFlowSafeChildPath -RootPath $targetDir -RelativePath $item.DestRel
-            New-Item -ItemType Directory -Force -Path (Split-Path $destPath -Parent) | Out-Null
-
+        foreach ($write in $resolvedWrites) {
             $rewritten = $false
             if ($hasPlaceholders) {
-                $bytes = [System.IO.File]::ReadAllBytes($item.SourcePath)
-                $isText = ($bytes.Length -le 2MB) -and ([System.Array]::IndexOf($bytes, [byte]0) -eq -1)
-                if ($isText) {
+                $bytes = [System.IO.File]::ReadAllBytes($write.SourcePath)
+                $isCandidate = ($bytes.Length -le 2MB) -and ([System.Array]::IndexOf($bytes, [byte]0) -eq -1)
+                if ($isCandidate) {
                     $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
-                    $utf8 = [System.Text.UTF8Encoding]::new($hasBom)
-                    $text = $utf8.GetString($bytes, $(if ($hasBom) { 3 } else { 0 }), $(if ($hasBom) { $bytes.Length - 3 } else { $bytes.Length }))
-                    $updated = $text
-                    foreach ($token in $plan.Placeholders.Keys) {
-                        $updated = $updated.Replace($token, $plan.TokenValues[$plan.Placeholders[$token]])
+                    $utf8Strict = [System.Text.UTF8Encoding]::new($hasBom, $true)
+                    try {
+                        $offset = if ($hasBom) { 3 } else { 0 }
+                        $text = $utf8Strict.GetString($bytes, $offset, $bytes.Length - $offset)
+                        $updated = $text
+                        foreach ($token in $plan.Placeholders.Keys) {
+                            $updated = $updated.Replace($token, $plan.TokenValues[$plan.Placeholders[$token]])
+                        }
+                        if ($updated -cne $text) {
+                            [System.IO.File]::WriteAllText($write.DestPath, $updated, $utf8Strict)
+                            $rewritten = $true
+                            $contentReplacements++
+                        }
                     }
-                    if ($updated -cne $text) {
-                        [System.IO.File]::WriteAllText($destPath, $updated, $utf8)
-                        $rewritten = $true
-                        $contentReplacements++
+                    catch [System.Text.DecoderFallbackException] {
+                        # Non-UTF-8 file: fall back to raw byte copy
                     }
                 }
             }
 
             if (-not $rewritten) {
-                Copy-Item -LiteralPath $item.SourcePath -Destination $destPath -Force
+                Copy-Item -LiteralPath $write.SourcePath -Destination $write.DestPath -Force -ErrorAction Stop
             }
-            if ($IsWindows) { Unblock-File -LiteralPath $destPath -ErrorAction SilentlyContinue }
+            if ($IsWindows) {
+                Unblock-File -LiteralPath $write.DestPath -ErrorAction SilentlyContinue
+            }
         }
 
+        $filesCompleted = $true
         Write-Host "Created '$projectName' ($($plan.Files.Count) files, $($plan.Cleaned.Count) template files removed, $contentReplacements files updated)." -ForegroundColor Green
         if ($plan.Preset) {
             Write-Host "Recommended Shell-Flow preset: $($plan.Preset)" -ForegroundColor DarkGray
         }
-
-        if (-not $NoGit) {
-            if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-                Write-Warning "git not found; skipping repository initialization."
-            }
-            else {
-                Push-Location -LiteralPath $targetDir
-                try {
-                    git init -b main | Out-Null
-                    git add .
-                    $gitName = git config --global --get user.name 2>$null
-                    $gitEmail = git config --global --get user.email 2>$null
-                    if ($gitName -and $gitEmail) {
-                        git commit -m "Initial commit" | Out-Null
-                        Write-Host "Initialized clean Git repository on 'main' with Initial commit." -ForegroundColor Green
-                    }
-                    else {
-                        Write-Host "Initialized Git repository and staged files. Set global user.name/user.email, then run: commit `"Initial commit`"" -ForegroundColor Yellow
-                    }
-                }
-                finally {
-                    Pop-Location
-                }
-            }
-        }
     }
     catch {
-        if ($createdTarget -and (Test-Path -LiteralPath $targetDir)) {
+        if ($createdTarget -and -not $filesCompleted -and (Test-Path -LiteralPath $targetDir)) {
             Remove-Item -LiteralPath $targetDir -Recurse -Force -ErrorAction SilentlyContinue
         }
         Write-Error "newproj failed: $($_.Exception.Message)"
+        return
     }
     finally {
         if ($tempDir -and (Test-Path -LiteralPath $tempDir)) {
             Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
+
+    # Separate Git initialization so a Git failure never wipes the created project
+    if (-not $NoGit) {
+        if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+            Write-Warning 'git not found; skipping repository initialization.'
+            return
+        }
+
+        Push-Location -LiteralPath $targetDir
+        try {
+            git init -b main | Out-Null
+            if ($LASTEXITCODE -ne 0) {
+                Write-Warning 'Project created, but git init failed.'
+                return
+            }
+
+            git add .
+            if ($LASTEXITCODE -ne 0) {
+                Write-Warning 'Project created and git initialized, but git add failed.'
+                return
+            }
+
+            $gitName = git config --global --get user.name 2>$null
+            $gitEmail = git config --global --get user.email 2>$null
+            if ($gitName -and $gitEmail) {
+                git commit -m 'Initial commit' | Out-Null
+                if ($LASTEXITCODE -eq 0) {
+                    Write-Host "Initialized clean Git repository on 'main' with Initial commit." -ForegroundColor Green
+                }
+                else {
+                    Write-Warning 'Repository initialized and files staged, but Initial commit failed.'
+                }
+            }
+            else {
+                Write-Host 'Initialized Git repository and staged files. Set global user.name/user.email, then run: commit "Initial commit"' -ForegroundColor Yellow
+            }
+        }
+        finally {
+            Pop-Location
+        }
+    }
 }
 
-# Tab completion (matches git.ps1 pattern, strictly local/instant with no HTTP calls)
+# Tab completion (matches git.ps1 pattern; strictly local with no network calls)
 Register-ArgumentCompleter -CommandName newproj -ParameterName First -ScriptBlock {
     param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
     $reg = Read-ShellFlowRegistry -Path $script:SfTemplatesRegistryPath
@@ -782,7 +792,7 @@ Register-ArgumentCompleter -CommandName newproj -ParameterName First -ScriptBloc
             if ($entry.defaultVariant) { $variants.Add($entry.defaultVariant) }
             if ($entry.source -and $entry.source.StartsWith('local:')) {
                 $mp = Join-Path $entry.source.Substring(6) 'template.json'
-                if (Test-Path -LiteralPath $mp) {
+                if (Test-Path -LiteralPath $mp -PathType Leaf) {
                     try {
                         $m = Get-Content -LiteralPath $mp -Raw | ConvertFrom-Json -AsHashtable
                         if ($m.variants) {
@@ -794,7 +804,10 @@ Register-ArgumentCompleter -CommandName newproj -ParameterName First -ScriptBloc
                     catch { }
                 }
             }
-            $variants | Where-Object { $_ -like "$prefix*" } | Sort-Object | ForEach-Object {
+            $variants |
+            Where-Object { $_.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase) } |
+            Sort-Object |
+            ForEach-Object {
                 [System.Management.Automation.CompletionResult]::new("${alias}:$_", "${alias}:$_", 'ParameterValue', "Variant '$_'")
             }
         }
@@ -802,7 +815,9 @@ Register-ArgumentCompleter -CommandName newproj -ParameterName First -ScriptBloc
     }
 
     $candidates = @($script:SfReservedActions) + @($reg.templates.Keys | Sort-Object)
-    $candidates | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
+    $candidates |
+    Where-Object { $_.StartsWith($wordToComplete, [System.StringComparison]::OrdinalIgnoreCase) } |
+    ForEach-Object {
         [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
     }
 }
@@ -812,7 +827,10 @@ Register-ArgumentCompleter -CommandName newproj -ParameterName Second -ScriptBlo
     $elems = $commandAst.CommandElements
     if ($elems.Count -ge 2 -and $elems[1].Extent.Text -eq 'rm') {
         $reg = Read-ShellFlowRegistry -Path $script:SfTemplatesRegistryPath
-        $reg.templates.Keys | Where-Object { $_ -like "$wordToComplete*" } | Sort-Object | ForEach-Object {
+        $reg.templates.Keys |
+        Where-Object { $_.StartsWith($wordToComplete, [System.StringComparison]::OrdinalIgnoreCase) } |
+        Sort-Object |
+        ForEach-Object {
             [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
         }
     }

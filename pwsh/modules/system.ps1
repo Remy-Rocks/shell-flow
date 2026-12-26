@@ -1,105 +1,115 @@
-﻿# Check which process is blocking a local port
+﻿# System Utilities & Self-Updater (shellup)
+
+if (-not (Get-Command Get-ShellFlowPaths -ErrorAction SilentlyContinue)) {
+    $sfLib = Join-Path (Split-Path $PSScriptRoot -Parent) 'lib/common.ps1'
+    if (-not (Test-Path -LiteralPath $sfLib)) {
+        $sfLib = [System.IO.Path]::Combine($HOME, '.config', 'shell-flow', 'lib', 'common.ps1')
+    }
+    if (Test-Path -LiteralPath $sfLib) { . $sfLib }
+}
+
+# Check which process is blocking a local port
 function port {
-    param([int]$p)
+    param(
+        [Parameter(Mandatory)]
+        [int]$p
+    )
+
+    if (-not (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue)) {
+        Write-Warning 'port is only available where Get-NetTCPConnection is supported.'
+        return
+    }
 
     $conn = Get-NetTCPConnection -LocalPort $p -ErrorAction SilentlyContinue
     if ($conn) {
-        $conn | Select-Object LocalPort, State, @{Name = "Process"; Expression = { (Get-Process -Id $_.OwningProcess).ProcessName } }
+        $conn | Select-Object LocalPort, State, @{
+            Name       = 'Process'
+            Expression = {
+                $proc = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue
+                if ($proc) { $proc.ProcessName } else { "pid:$($_.OwningProcess)" }
+            }
+        }
     }
     else {
         Write-Host "Port $p is free." -ForegroundColor Green
     }
 }
 
-# Pull latest theme, profile, and modules from GitHub
+# Pull latest manifest, profile, helpers, theme, modules, and schemas from GitHub
 function shellup {
-    Write-Host "Downloading updates from $RepoBase..." -ForegroundColor Cyan
+    $defaults = Get-ShellFlowPaths
+    $baseUrl = if ($RepoBase) { $RepoBase.TrimEnd('/') } else { 'https://raw.githubusercontent.com/Remy-Rocks/shell-flow/main' }
+    $resolvedConfigDir = if ($ShellFlowDir) { $ShellFlowDir } elseif ($ModulesDir) { Split-Path $ModulesDir -Parent } else { $defaults.ConfigDir }
+    $resolvedConfigPath = if ($ConfigPath) { $ConfigPath } else { Join-Path $resolvedConfigDir 'config.json' }
+    $resolvedPaths = [pscustomobject]@{
+        ConfigDir    = $resolvedConfigDir
+        ConfigPath   = $resolvedConfigPath
+        ModulesDir   = if ($ModulesDir) { $ModulesDir } else { $defaults.ModulesDir }
+        ThemeDir     = if ($ThemeFolder) { $ThemeFolder } else { $defaults.ThemeDir }
+        ThemePath    = if ($ThemePath) { $ThemePath } else { $defaults.ThemePath }
+        FastfetchDir = $defaults.FastfetchDir
+        ProfilePath  = if ($PROFILE) { $PROFILE } else { $defaults.ProfilePath }
+    }
 
-    $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) "shell-flow-update-$([Guid]::NewGuid())"
-    $rollbackDir = Join-Path $tempDir 'rollback'
-    $backedUp = [System.Collections.Generic.List[hashtable]]::new()
-    $createdNew = [System.Collections.Generic.List[string]]::new()
-    $copyStarted = $false
+    Write-Host "Downloading updates from $baseUrl..." -ForegroundColor Cyan
+
+    $tempDir = Join-Path (Get-ShellFlowTempRoot) "shell-flow-update-$([Guid]::NewGuid())"
 
     try {
-        New-Item -ItemType Directory -Force -Path $tempDir, $rollbackDir -ErrorAction Stop | Out-Null
+        New-Item -ItemType Directory -Force -Path $tempDir -ErrorAction Stop | Out-Null
 
-        $downloads = @(
-            @{ Url = "$RepoBase/config/.poshthemes/$ThemeFile"; Dest = $ThemePath; Temp = "$tempDir\$ThemeFile" },
-            @{ Url = "$RepoBase/pwsh/profile.ps1"; Dest = $PROFILE; Temp = "$tempDir\profile.ps1" },
-            @{ Url = "$RepoBase/pwsh/modules/dotnet.ps1"; Dest = "$ModulesDir\dotnet.ps1"; Temp = "$tempDir\dotnet.ps1" },
-            @{ Url = "$RepoBase/pwsh/modules/git.ps1"; Dest = "$ModulesDir\git.ps1"; Temp = "$tempDir\git.ps1" },
-            @{ Url = "$RepoBase/pwsh/modules/system.ps1"; Dest = "$ModulesDir\system.ps1"; Temp = "$tempDir\system.ps1" },
-            @{ Url = "$RepoBase/pwsh/modules/templates.ps1"; Dest = "$ModulesDir\templates.ps1"; Temp = "$tempDir\templates.ps1" },
-            @{ Url = "$RepoBase/contracts/template.schema.json"; Dest = "$ShellFlowDir\contracts\template.schema.json"; Temp = "$tempDir\template.schema.json" }
-        )
+        # Step 1: Download and validate manifest.json
+        $manifestTemp = Join-Path $tempDir 'manifest.json'
+        Invoke-WebRequest -Uri "$baseUrl/manifest.json" -OutFile $manifestTemp -TimeoutSec 15 -ErrorAction Stop
+        $manifest = Read-ShellFlowManifest -Path $manifestTemp
 
-        # Step 1: Download all files to temp first
-        foreach ($item in $downloads) {
-            Invoke-WebRequest -Uri $item.Url -OutFile $item.Temp -ErrorAction Stop
-        }
+        # Step 2: Download all listed files to temp and syntax-check them
+        $txItems = [System.Collections.Generic.List[object]]::new()
+        $seenDests = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 
-        # Step 2: Ensure all unique parent folders exist before modifying any file
-        $targetDirs = @($downloads | ForEach-Object { Split-Path -Path $_.Dest -Parent } | Select-Object -Unique)
-        foreach ($dir in $targetDirs) {
-            New-Item -ItemType Directory -Force -Path $dir -ErrorAction Stop | Out-Null
-        }
-
-        # Step 3: Save a permanent profile backup and temp rollback snapshots for all targets
-        if (Test-Path -LiteralPath $PROFILE) {
-            $backupPath = "$PROFILE.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
-            Copy-Item -LiteralPath $PROFILE -Destination $backupPath -Force -ErrorAction Stop
-            Write-Host "Backup of current profile saved to: $backupPath" -ForegroundColor DarkGray
-        }
-
-        for ($i = 0; $i -lt $downloads.Count; $i++) {
-            $dest = $downloads[$i].Dest
-            if (Test-Path -LiteralPath $dest) {
-                $snap = Join-Path $rollbackDir "$i.bak"
-                Copy-Item -LiteralPath $dest -Destination $snap -Force -ErrorAction Stop
-                $backedUp.Add(@{ Dest = $dest; Snap = $snap })
+        for ($i = 0; $i -lt $manifest.files.Count; $i++) {
+            $entry = $manifest.files[$i]
+            $dest = Resolve-ShellFlowManifestDest -Spec $entry.dest -Paths $resolvedPaths
+            if (-not $seenDests.Add($dest)) {
+                throw "Manifest resolves to duplicate destination: '$dest'."
             }
-            else {
-                $createdNew.Add($dest)
+
+            $ext = [System.IO.Path]::GetExtension($entry.src)
+            $tempFile = Join-Path $tempDir "file-$i$ext"
+            Invoke-WebRequest -Uri "$baseUrl/$($entry.src)" -OutFile $tempFile -TimeoutSec 15 -ErrorAction Stop
+            Test-ShellFlowFileSyntax -Path $tempFile
+
+            $txItems.Add([pscustomobject]@{
+                    Source  = $tempFile
+                    Dest    = $dest
+                    Backup  = [bool]$entry.backup
+                    Unblock = $true
+                })
+        }
+
+        # Step 3: Transactionally create missing parent dirs, back up, and deploy all files
+        $backups = Copy-ShellFlowFilesTransactional -Items $txItems.ToArray()
+        foreach ($bak in $backups) {
+            Write-Host "Backup saved to: $bak" -ForegroundColor DarkGray
+        }
+
+        # Step 4: Keep local config.json version in sync without clobbering user features/sourceUrl
+        if (Test-Path -LiteralPath $resolvedPaths.ConfigPath -PathType Leaf) {
+            try {
+                $cfg = Get-Content -LiteralPath $resolvedPaths.ConfigPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+                $cfg.version = $manifest.version
+                Set-ShellFlowFileAtomic -Path $resolvedPaths.ConfigPath -Content ($cfg | ConvertTo-Json -Depth 5)
+            }
+            catch {
+                Write-Warning "Files updated, but could not bump version in config.json: $($_.Exception.Message)"
             }
         }
 
-        # Step 4: Copy all downloaded files into place
-        $copyStarted = $true
-        foreach ($item in $downloads) {
-            Copy-Item -LiteralPath $item.Temp -Destination $item.Dest -Force -ErrorAction Stop
-        }
-
-        Write-Host "Update complete! Restart your terminal to apply changes." -ForegroundColor Green
+        Write-Host "Update complete (v$($manifest.version))! Restart your terminal to apply changes." -ForegroundColor Green
     }
     catch {
         Write-Host "Update aborted: $($_.Exception.Message)" -ForegroundColor Red
-        if ($copyStarted) {
-            $rollbackFailed = $false
-            foreach ($entry in $backedUp) {
-                try {
-                    Copy-Item -LiteralPath $entry.Snap -Destination $entry.Dest -Force -ErrorAction Stop
-                }
-                catch {
-                    $rollbackFailed = $true
-                    Write-Warning "Could not restore '$($entry.Dest)': $($_.Exception.Message)"
-                }
-            }
-            foreach ($newFile in $createdNew) {
-                if (Test-Path -LiteralPath $newFile) {
-                    Remove-Item -LiteralPath $newFile -Force -ErrorAction SilentlyContinue
-                }
-            }
-            if ($rollbackFailed) {
-                Write-Host "Rollback was incomplete; check the warnings above." -ForegroundColor Yellow
-            }
-            else {
-                Write-Host "Rolled back changes; your existing files remain unchanged." -ForegroundColor Yellow
-            }
-        }
-        else {
-            Write-Host "Your existing files remain unchanged." -ForegroundColor Yellow
-        }
+        Write-Host 'Your existing files remain unchanged.' -ForegroundColor Yellow
     }
     finally {
         if (Test-Path -LiteralPath $tempDir) {

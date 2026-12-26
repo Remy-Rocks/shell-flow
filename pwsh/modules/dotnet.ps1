@@ -1,10 +1,11 @@
 ﻿# PowerShell Module for .NET CLI Enhancements
 
-# Native CLI Autocomplete
 if (Get-Command dotnet -ErrorAction SilentlyContinue) {
     Register-ArgumentCompleter -Native -CommandName dotnet -ScriptBlock {
         param($wordToComplete, $commandAst, $cursorPosition)
-        dotnet complete --position $cursorPosition "$commandAst" | ForEach-Object {
+        dotnet complete --position $cursorPosition "$commandAst" |
+        Where-Object { $_ } |
+        ForEach-Object {
             [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
         }
     }
@@ -17,10 +18,12 @@ if (Get-Command dotnet -ErrorAction SilentlyContinue) {
 
     # Temporary C# Sandbox
     function scratch {
-        $dir = Join-Path ([System.IO.Path]::GetTempPath()) "csharp-scratch-$([Guid]::NewGuid())"
+        $tempRoot = if ($env:TEMP) { $env:TEMP } else { [System.IO.Path]::GetTempPath() }
+        $dir = Join-Path $tempRoot "csharp-scratch-$([Guid]::NewGuid())"
+
         dotnet new console -o $dir | Out-Null
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $dir)) {
-            Write-Error "Failed to create scratch project."
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $dir -PathType Container)) {
+            Write-Error 'Failed to create scratch project.'
             return
         }
 
@@ -31,7 +34,7 @@ if (Get-Command dotnet -ErrorAction SilentlyContinue) {
             return
         }
 
-        $csproj = Get-ChildItem -LiteralPath $dir -Filter *.csproj | Select-Object -First 1
+        $csproj = Get-ChildItem -LiteralPath $dir -Filter '*.csproj' | Select-Object -First 1
         if ($csproj) {
             dotnet sln add $csproj.FullName | Out-Null
             if ($LASTEXITCODE -ne 0) {
@@ -42,17 +45,29 @@ if (Get-Command dotnet -ErrorAction SilentlyContinue) {
     }
 }
 
-# Solution Opener
+# Solution Opener (ignores build/dependency folders, prefers shallower matches, then alphabetical)
 function sln {
-    $solution = Get-ChildItem -File -Recurse -Depth 2 |
-    Where-Object Extension -in '.sln', '.slnx' |
+    $rootPath = (Get-Location).Path
+    $ignoredSegments = @('bin', 'obj', 'node_modules', '.git')
+
+    $solution = Get-ChildItem -LiteralPath $rootPath -File -Recurse -Depth 2 -ErrorAction SilentlyContinue |
+    Where-Object {
+        if ($_.Extension -notin '.sln', '.slnx') { return $false }
+        $rel = [System.IO.Path]::GetRelativePath($rootPath, $_.FullName).Replace('\', '/')
+        $parts = $rel -split '/'
+        $dirs = if ($parts.Count -gt 1) { $parts[0..($parts.Count - 2)] } else { @() }
+        -not ($dirs | Where-Object { $_ -in $ignoredSegments })
+    } |
+    Sort-Object {
+        ([System.IO.Path]::GetRelativePath($rootPath, $_.FullName).Replace('\', '/') -split '/').Count
+    }, Name |
     Select-Object -First 1
-    
+
     if ($solution) {
         Write-Host "Opening $($solution.Name)..." -ForegroundColor Cyan
-        Start-Process $solution.FullName
+        Start-Process -FilePath $solution.FullName
     }
     else {
-        Write-Host "No .sln or .slnx file found in this folder." -ForegroundColor Yellow
+        Write-Host 'No .sln or .slnx file found in this folder.' -ForegroundColor Yellow
     }
 }

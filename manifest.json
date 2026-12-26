@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "1.0.0",
+  "version": "0.4.0",
+  "files": [
+    {
+      "src": "pwsh/lib/common.ps1",
+      "dest": "configDir:lib/common.ps1"
+    },
+    {
+      "src": "pwsh/profile.ps1",
+      "dest": "profile",
+      "backup": true
+    },
+    {
+      "src": "config/.poshthemes/shell-flow.omp.json",
+      "dest": "poshthemes:shell-flow.omp.json"
+    },
+    {
+      "src": "pwsh/modules/dotnet.ps1",
+      "dest": "modules:dotnet.ps1"
+    },
+    {
+      "src": "pwsh/modules/git.ps1",
+      "dest": "modules:git.ps1"
+    },
+    {
+      "src": "pwsh/modules/system.ps1",
+      "dest": "modules:system.ps1"
+    },
+    {
+      "src": "pwsh/modules/templates.ps1",
+      "dest": "modules:templates.ps1"
+    },
+    {
+      "src": "contracts/template.schema.json",
+      "dest": "configDir:contracts/template.schema.json"
+    },
+    {
+      "src": "contracts/preset.schema.json",
+      "dest": "configDir:contracts/preset.schema.json"
+    }
+  ]
+}

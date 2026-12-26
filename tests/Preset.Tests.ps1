@@ -7,6 +7,7 @@ BeforeDiscovery {
 BeforeAll {
     $root = Split-Path $PSScriptRoot
     $schema = "$root/contracts/preset.schema.json"
+    . "$root/pwsh/lib/common.ps1"
 
     # Load only the helper functions of install.ps1, without running the installer
     $ast = [System.Management.Automation.Language.Parser]::ParseFile("$root/install.ps1", [ref]$null, [ref]$null)
@@ -21,12 +22,12 @@ BeforeAll {
     }
 }
 
-Describe "contracts/preset.schema.json" {
-    It "is valid JSON and declares draft-07" {
+Describe 'contracts/preset.schema.json' {
+    It 'is valid JSON and declares draft-07' {
         (Get-Content $schema -Raw | ConvertFrom-Json).'$schema' | Should -Be 'http://json-schema.org/draft-07/schema#'
     }
 
-    It "has examples for both outcomes" {
+    It 'has examples for both outcomes' {
         @(Get-ChildItem "$root/contracts/examples/valid" -Filter *.json).Count | Should -BeGreaterOrEqual 3
         @(Get-ChildItem "$root/contracts/examples/invalid" -Filter *.json).Count | Should -BeGreaterOrEqual 10
     }
@@ -43,13 +44,13 @@ Describe "contracts/preset.schema.json" {
         (Get-Content $Path -Raw | ConvertFrom-Json).name | Should -Be $Name
     }
 
-    It "never allows personal data in a preset" {
+    It 'never allows personal data in a preset' {
         $text = Get-Content $schema -Raw
         $text | Should -Not -Match '"(userName|userEmail|signingKey|email|token|password)"'
     }
 }
 
-Describe "Read-ShellFlowPreset" {
+Describe 'Read-ShellFlowPreset' {
     It "returns the parsed preset for '<Name>'" -ForEach $valid {
         $preset = Read-ShellFlowPreset -Path $Path -SchemaPath $schema
         $preset.name | Should -Be $Name
@@ -60,7 +61,7 @@ Describe "Read-ShellFlowPreset" {
         { Read-ShellFlowPreset -Path $Path -SchemaPath $schema } | Should -Throw '*not valid*'
     }
 
-    It "accepts the real ids of the core tools" -ForEach @(
+    It 'accepts the real ids of the core tools' -ForEach @(
         @{ Id = 'eza-community.eza' }, @{ Id = 'Fastfetch-cli.Fastfetch' }, @{ Id = 'Microsoft.DotNet.SDK.10' },
         @{ Id = 'JanDeDobbeleer.OhMyPosh' }, @{ Id = 'OpenJS.NodeJS.LTS' }, @{ Id = 'Notepad++.Notepad++' }
     ) {
@@ -75,9 +76,9 @@ Describe "Read-ShellFlowPreset" {
         { Read-ShellFlowPreset -Path $path -SchemaPath $schema } | Should -Throw '*not valid*'
     }
 
-    It "accepts every package id that install.ps1 itself installs" {
+    It 'accepts every package id that install.ps1 itself installs' {
         $ids = [regex]::Matches((Get-Content "$root/install.ps1" -Raw), 'Id = "([^"]+)"').Groups |
-            Where-Object { $_.Name -eq '1' } | ForEach-Object Value
+        Where-Object { $_.Name -eq '1' } | ForEach-Object Value
         $ids.Count | Should -BeGreaterOrEqual 6
         foreach ($id in $ids) {
             $path = New-PresetFile ('{"schemaVersion":"1.0.0","name":"id-check","tools":[{"id":"' + $id + '","provider":"winget"}]}')
@@ -85,55 +86,55 @@ Describe "Read-ShellFlowPreset" {
         }
     }
 
-    It "names the offending value in the explanation" {
+    It 'names the offending value in the explanation' {
         $path = "$root/contracts/examples/invalid/unknown-provider.json"
         $message = try { Read-ShellFlowPreset -Path $path -SchemaPath $schema } catch { $_.Exception.Message }
         $message.Length | Should -BeGreaterThan 'Preset is not valid:'.Length
     }
 
-    It "refuses a file that does not exist" {
+    It 'refuses a file that does not exist' {
         { Read-ShellFlowPreset -Path "$TestDrive/nope.json" -SchemaPath $schema } | Should -Throw '*not found*'
     }
 
-    It "refuses the same tool twice, whatever the capitalisation" {
+    It 'refuses the same tool twice, whatever the capitalisation' {
         $path = New-PresetFile '{"schemaVersion":"1.0.0","name":"duplicates","tools":[{"id":"Git.Git","provider":"winget"},{"id":"git.git","provider":"winget"}]}'
         { Read-ShellFlowPreset -Path $path -SchemaPath $schema } | Should -Throw '*Duplicate*'
     }
 
-    Context "when the schema is bypassed" {
+    Context 'when the schema is bypassed' {
         BeforeAll {
             $lax = Join-Path $TestDrive 'lax.schema.json'
             Set-Content $lax '{}'
         }
 
-        It "still refuses a package id with arguments" {
+        It 'still refuses a package id with arguments' {
             $path = New-PresetFile '{"tools":[{"id":"Git.Git --override evil","provider":"winget"}]}'
             { Read-ShellFlowPreset -Path $path -SchemaPath $lax } | Should -Throw '*Invalid package id*'
         }
 
-        It "still refuses another provider" {
+        It 'still refuses another provider' {
             $path = New-PresetFile '{"tools":[{"id":"Git.Git","provider":"scoop"}]}'
             { Read-ShellFlowPreset -Path $path -SchemaPath $lax } | Should -Throw '*provider*'
         }
     }
 }
 
-Describe "ConvertTo-InstallPlan" {
-    It "turns every tool into a package with the same id" {
+Describe 'ConvertTo-InstallPlan' {
+    It 'turns every tool into a package with the same id' {
         $preset = Read-ShellFlowPreset -Path "$root/contracts/examples/valid/school-dotnet.json" -SchemaPath $schema
         $plan = ConvertTo-InstallPlan $preset
         $plan.Packages.Id | Should -Be $preset.tools.id
         $plan.Packages.Id | Should -Contain 'Microsoft.DotNet.SDK.10'
     }
 
-    It "treats omitted features as off" {
+    It 'treats omitted features as off' {
         $preset = Read-ShellFlowPreset -Path "$root/contracts/examples/valid/minimal.json" -SchemaPath $schema
         $options = (ConvertTo-InstallPlan $preset).Options
         $options.Keys | Should -HaveCount 4
         $options.Values | Where-Object { $_ } | Should -BeNullOrEmpty
     }
 
-    It "maps every feature to the matching installer option" {
+    It 'maps every feature to the matching installer option' {
         $preset = Read-ShellFlowPreset -Path "$root/contracts/examples/valid/personal-full.json" -SchemaPath $schema
         $options = (ConvertTo-InstallPlan $preset).Options
         $options.Font | Should -BeTrue
@@ -142,14 +143,14 @@ Describe "ConvertTo-InstallPlan" {
         $options.GitConfig | Should -BeTrue
     }
 
-    It "marks tools as required unless the preset says otherwise" {
+    It 'marks tools as required unless the preset says otherwise' {
         $preset = '{"tools":[{"id":"A.B","provider":"winget"},{"id":"C.D","provider":"winget","required":false}]}' | ConvertFrom-Json
         $plan = ConvertTo-InstallPlan $preset
         $plan.Packages[0].Required | Should -BeTrue
         $plan.Packages[1].Required | Should -BeFalse
     }
 
-    It "handles a preset without tools" {
+    It 'handles a preset without tools' {
         $plan = ConvertTo-InstallPlan ('{"tools":[]}' | ConvertFrom-Json)
         @($plan.Packages) | Should -HaveCount 0
     }

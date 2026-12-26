@@ -2,7 +2,7 @@
 param([switch]$Force)
 
 if (-not $env:CI -and -not $Force) {
-    Write-Host "Run this only in CI or on a throwaway account (use -Force)." -ForegroundColor Yellow
+    Write-Host 'Run this only in CI or on a throwaway account (use -Force).' -ForegroundColor Yellow
     exit 1
 }
 
@@ -13,7 +13,7 @@ $shellDir = "$HOME\.config\shell-flow"
 function Assert-Check([string]$Name, [scriptblock]$Test) {
     $ErrorActionPreference = 'Stop'
     try {
-        if (-not (& $Test)) { throw "condition was false" }
+        if (-not (& $Test)) { throw 'condition was false' }
         Write-Host "[PASS] $Name" -ForegroundColor Green
     }
     catch {
@@ -49,11 +49,13 @@ function Invoke-Custom([string[]]$Answers) {
 $global:WingetCalls = @()
 function winget { $global:WingetCalls += , @($args); $global:LASTEXITCODE = 0 }
 $env:GIT_CONFIG_GLOBAL = Join-Path ([IO.Path]::GetTempPath()) "sf-gitconfig-$(Get-Random)"
-git config --global user.name "Test"
-git config --global user.email "test@example.com"
+git config --global user.name 'Test'
+git config --global user.email 'test@example.com'
 
 Write-Host "`n== Repository" -ForegroundColor Cyan
-foreach ($file in 'install.ps1', 'setup.cmd', 'schema.json', 'LICENSE', 'pwsh\profile.ps1',
+foreach ($file in 'install.ps1', 'setup.cmd', 'schema.json', 'manifest.json', 'LICENSE',
+    'pwsh\lib\common.ps1', 'pwsh\profile.ps1', 'pwsh\modules\templates.ps1',
+    'contracts\preset.schema.json', 'contracts\template.schema.json',
     'config\.poshthemes\shell-flow.omp.json', 'config\.poshthemes\shaders\irithyll_snow.hlsl',
     'config\terminal\Win.Terminal.Settings.json', 'config\git\config') {
     Assert-Check "exists: $file" { Test-Path "$root\$file" }
@@ -65,26 +67,26 @@ foreach ($script in Get-ChildItem $root -Recurse -Filter *.ps1) {
         -not $errors
     }
 }
-foreach ($json in Get-ChildItem "$root\config", "$root\schema.json" -Recurse -Include *.json, *.jsonc) {
+foreach ($json in Get-ChildItem "$root\config", "$root\schema.json", "$root\manifest.json", "$root\contracts\template.schema.json", "$root\contracts\preset.schema.json" -Recurse -Include *.json, *.jsonc) {
     Assert-Check "valid JSON: $($json.Name)" { $null = Get-Content $json -Raw | ConvertFrom-Json; $true }
 }
-Assert-Check "exists: README.md (any capitalisation)" {
+Assert-Check 'exists: README.md (any capitalisation)' {
     [bool](Get-ChildItem $root -File | Where-Object Name -ieq 'README.md')
 }
-Assert-Check "no placeholders left" {
+Assert-Check 'no placeholders left' {
     -not (Get-ChildItem $root -Recurse -Include *.ps1, *.json, *.md -Exclude Test-ShellFlow.ps1 |
         Select-String -SimpleMatch '<YOUR_')
 }
-Assert-Check "no hardcoded user paths in config" {
+Assert-Check 'no hardcoded user paths in config' {
     -not (Get-ChildItem "$root\config" -Recurse -File | Select-String -Pattern 'C:[\\/]+Users')
 }
-Assert-Check "no identity in shared git config" {
+Assert-Check 'no identity in shared git config' {
     -not (Select-String "$root\config\git\config" -Pattern '^\s*\[user\]')
 }
 
 Write-Host "`n== Installer" -ForegroundColor Cyan
 if (Get-Command powershell.exe -ErrorAction SilentlyContinue) {
-    Assert-Check "Windows PowerShell 5.1 gets a clear message" {
+    Assert-Check 'Windows PowerShell 5.1 gets a clear message' {
         $fake = New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) "sf-fake-$(Get-Random)")
         Set-Content "$fake\winget.cmd" '@exit /b 0'
         $path = $env:Path
@@ -100,7 +102,7 @@ if (Get-Command powershell.exe -ErrorAction SilentlyContinue) {
         }
     }
 }
-Assert-Check "conflicting flags are rejected" {
+Assert-Check 'conflicting flags are rejected' {
     $ErrorActionPreference = 'Continue'
     pwsh -NoProfile -File "$root\install.ps1" -Full -Minimal *> $null
     $LASTEXITCODE -ne 0
@@ -110,13 +112,16 @@ Assert-Check "conflicting flags are rejected" {
 $wtState = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_test\LocalState"
 New-Item -ItemType Directory -Force -Path $wtState | Out-Null
 
-Assert-Check "-Minimal installs profile, theme and modules" {
+Assert-Check '-Minimal installs profile, helper, theme, schemas, and modules' {
     & "$root\install.ps1" -Minimal | Out-Null
     $expected = @(Get-ChildItem "$root\pwsh\modules" -Filter *.ps1).Count
     (Test-Path $PROFILE) -and (Test-Path "$HOME\.poshthemes\shell-flow.omp.json") -and
+    (Test-Path "$shellDir\lib\common.ps1") -and
+    (Test-Path "$shellDir\contracts\template.schema.json") -and
+    (Test-Path "$shellDir\contracts\preset.schema.json") -and
     @(Get-ChildItem "$shellDir\modules" -Filter *.ps1).Count -eq $expected
 }
-Assert-Check "-Minimal leaves Terminal and git alone" {
+Assert-Check '-Minimal leaves Terminal and git alone' {
     -not (Test-Path "$wtState\settings.json") -and -not (git config --global --get-all include.path)
 }
 # Custom asks 7 package questions, then font, enrichment, Terminal and Git
@@ -131,9 +136,8 @@ Assert-Check "-Custom, enrichment 'y': config.json follows the answer" {
     $config = Get-Content "$shellDir\config.json" -Raw | ConvertFrom-Json
     ($result.Code -eq 0) -and ($config.features.enrichment -eq $true)
 }
-# setup.cmd runs -Minimal, so this must come before the -Full checks that the profile tests rely on
 if ($IsWindows) {
-    Assert-Check "setup.cmd runs the installer" {
+    Assert-Check 'setup.cmd runs the installer' {
         $fake = New-FakeWinget
         $oldPath = $env:PATH
         try {
@@ -143,7 +147,7 @@ if ($IsWindows) {
         }
         finally { $env:PATH = $oldPath; Remove-Item $fake -Recurse -Force -ErrorAction SilentlyContinue }
     }
-    Assert-Check "setup.cmd stops clearly when winget is missing" {
+    Assert-Check 'setup.cmd stops clearly when winget is missing' {
         $oldPath = $env:PATH
         try {
             $env:PATH = "$env:SystemRoot\System32"
@@ -158,33 +162,33 @@ if ($IsWindows) {
 function Get-RequestedIds { $global:WingetCalls | ForEach-Object { $_[[array]::IndexOf($_, '--id') + 1] } }
 $presets = "$root\contracts\examples"
 
-Assert-Check "-Preset installs exactly the tools of the preset" {
+Assert-Check '-Preset installs exactly the tools of the preset' {
     $global:WingetCalls = @()
     & "$root\install.ps1" -Preset "$presets\valid\school-dotnet.json" | Out-Null
     $expected = (Get-Content "$presets\valid\school-dotnet.json" -Raw | ConvertFrom-Json).tools.id
     -not (Compare-Object @(Get-RequestedIds) $expected)
 }
-Assert-Check "-Preset applies the features of the preset" {
+Assert-Check '-Preset applies the features of the preset' {
     & "$root\install.ps1" -Preset "$presets\valid\personal-full.json" | Out-Null
     $on = (Get-Content "$shellDir\config.json" -Raw | ConvertFrom-Json).features.enrichment -eq $true
     & "$root\install.ps1" -Preset "$presets\valid\minimal.json" | Out-Null
     $off = (Get-Content "$shellDir\config.json" -Raw | ConvertFrom-Json).features.enrichment -eq $false
     $on -and $off
 }
-Assert-Check "-Preset with an invalid file stops before installing anything" {
+Assert-Check '-Preset with an invalid file stops before installing anything' {
     $global:WingetCalls = @()
     $threw = $false
     try { & "$root\install.ps1" -Preset "$presets\invalid\tool-id-with-arguments.json" *>&1 | Out-Null }
     catch { $threw = $true }
     $threw -and -not $global:WingetCalls
 }
-Assert-Check "-Preset cannot be combined with -Full" {
+Assert-Check '-Preset cannot be combined with -Full' {
     $ErrorActionPreference = 'Continue'
     pwsh -NoProfile -File "$root\install.ps1" -Preset "$presets\valid\minimal.json" -Full *> $null
     $LASTEXITCODE -ne 0
 }
 if (Get-Command powershell.exe -ErrorAction SilentlyContinue) {
-    Assert-Check "Windows PowerShell 5.1 forwards -Preset, even with spaces in the path" {
+    Assert-Check 'Windows PowerShell 5.1 forwards -Preset, even with spaces in the path' {
         $fake = New-FakeWinget
         $spaced = New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) "sf preset $(Get-Random)")
         Copy-Item "$presets\valid\minimal.json" "$spaced\my preset.json"
@@ -198,22 +202,22 @@ if (Get-Command powershell.exe -ErrorAction SilentlyContinue) {
     }
 }
 
-Assert-Check "-Full installs, twice in a row" {
+Assert-Check '-Full installs, twice in a row' {
     & "$root\install.ps1" -Full | Out-Null
     Start-Sleep -Seconds 1
     & "$root\install.ps1" -Full | Out-Null
     $true
 }
-Assert-Check "git include added exactly once" { @(git config --global --get-all include.path).Count -eq 1 }
-Assert-Check "Terminal settings and shader deployed" {
+Assert-Check 'git include added exactly once' { @(git config --global --get-all include.path).Count -eq 1 }
+Assert-Check 'Terminal settings and shader deployed' {
     (Test-Path "$wtState\settings.json") -and (Test-Path "$shellDir\shaders\irithyll_snow.hlsl")
 }
-Assert-Check "profile backup created" { Test-Path "$PROFILE.bak-*" }
-Assert-Check "config.json matches schema" {
+Assert-Check 'profile backup created' { Test-Path "$PROFILE.bak-*" }
+Assert-Check 'config.json matches schema' {
     Test-Json -Json (Get-Content "$shellDir\config.json" -Raw) -SchemaFile "$root\schema.json"
 }
 
-Assert-Check "-Full without Windows Terminal skips its settings without failing" {
+Assert-Check '-Full without Windows Terminal skips its settings without failing' {
     $oldLocal = $env:LOCALAPPDATA
     $env:LOCALAPPDATA = (New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) "sf-empty-$(Get-Random)")).FullName
     try { $out = & "$root\install.ps1" -Full *>&1 | Out-String }
@@ -226,8 +230,8 @@ function Test-ProfileLoad {
     pwsh -NoProfile -NonInteractive -Command "`$ErrorActionPreference='Stop'; . '$PROFILE'" *>&1 | Out-Host
     $LASTEXITCODE -eq 0
 }
-Assert-Check "profile loads without errors" { Test-ProfileLoad }
-Assert-Check "profile survives a broken config.json" {
+Assert-Check 'profile loads without errors' { Test-ProfileLoad }
+Assert-Check 'profile survives a broken config.json' {
     $original = Get-Content "$shellDir\config.json" -Raw
     try {
         Set-Content "$shellDir\config.json" '{ broken'
@@ -238,7 +242,7 @@ Assert-Check "profile survives a broken config.json" {
 
 . $PROFILE
 
-foreach ($command in 'gs', 'ga', 'commit', 'push', 'pull', 'check', 'glog', 'dr', 'dw', 'dt', 'db', 'sln', 'scratch', 'port', 'shellup', 'bonfire') {
+foreach ($command in 'gs', 'ga', 'commit', 'push', 'pull', 'check', 'glog', 'dr', 'dw', 'dt', 'db', 'sln', 'scratch', 'port', 'shellup', 'bonfire', 'newproj') {
     Assert-Check "command: $command" { [bool](Get-Command $command -CommandType Function) }
 }
 
@@ -257,13 +261,13 @@ foreach ($line in 'check test', 'push test', 'glog test') {
 # Capture instead of opening Visual Studio
 function Start-Process { param($FilePath) $script:opened = $FilePath }
 
-Assert-Check "sln finds a .slnx file" {
+Assert-Check 'sln finds a .slnx file' {
     Set-Content "$work\Demo.slnx" '<Solution />'
     sln
     $script:opened -like '*Demo.slnx'
 }
 if ($IsWindows -and (Get-Command dotnet -ErrorAction SilentlyContinue)) {
-    Assert-Check "scratch creates and opens a solution" {
+    Assert-Check 'scratch creates and opens a solution' {
         $script:opened = $null
         scratch
         $script:opened -match 'Scratch\.slnx?$'
@@ -271,20 +275,20 @@ if ($IsWindows -and (Get-Command dotnet -ErrorAction SilentlyContinue)) {
 }
 Set-Location $work
 if ($IsWindows) {
-    Assert-Check "port reports a listening port" {
+    Assert-Check 'port reports a listening port' {
         $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
         $listener.Start()
         try { [bool](port $listener.LocalEndpoint.Port) }
         finally { $listener.Stop() }
-    } 
+    }
 }
 
-# Serve "downloads" from the checkout, so wrong repo paths are caught
+# Serve "downloads" from the checkout, so wrong manifest/repo paths are caught
 function Invoke-WebRequest {
-    param($Uri, $OutFile)
+    param($Uri, $OutFile, $TimeoutSec)
     Copy-Item (Join-Path $root $Uri.Replace("$RepoBase/", '')) $OutFile -ErrorAction Stop
 }
-Assert-Check "shellup finds every file it downloads" {
+Assert-Check 'shellup finds every file it downloads' {
     (shellup *>&1 | Out-String) -notmatch 'afgebroken|aborted|failed'
 }
 
