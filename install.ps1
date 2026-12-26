@@ -233,6 +233,11 @@ try {
         Install-File $module.FullName "$ModulesDir\$($module.Name)"
     }
 
+    # Template contract schema (templates.json itself is user state and never overwritten)
+    if (Test-Path "$source\contracts\template.schema.json") {
+        Install-File "$source\contracts\template.schema.json" "$ConfigDir\contracts\template.schema.json"
+    }
+
     # Fastfetch: whole folder, including logos
     if ($toInstall.Id -contains "Fastfetch-cli.Fastfetch" -and (Test-Path "$source\config\fastfetch")) {
         Backup-File "$FastfetchDir\config.jsonc"
