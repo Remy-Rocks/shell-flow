@@ -153,10 +153,7 @@ Describe 'Copy-ShellFlowFilesTransactional' {
         Set-Content -LiteralPath $dest1 -Value 'old1'
 
         $script:call = 0
-        Mock Copy-Item {
-            if ($Destination -eq $dest2) { throw 'disk full' }
-            Microsoft.PowerShell.Management\Copy-Item @PSBoundParameters
-        }
+        Mock Copy-Item { throw 'disk full' } -ParameterFilter { $Destination -eq $dest2 }
 
         {
             Copy-ShellFlowFilesTransactional -Items @(
