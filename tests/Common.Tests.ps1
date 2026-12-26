@@ -152,8 +152,17 @@ Describe 'Copy-ShellFlowFilesTransactional' {
         Set-Content -LiteralPath $src2 -Value 'new2'
         Set-Content -LiteralPath $dest1 -Value 'old1'
 
-        $script:call = 0
-        Mock Copy-Item { throw 'disk full' } -ParameterFilter { $Destination -eq $dest2 }
+        Mock Copy-Item {
+            if ($Destination -eq $dest2) { throw 'disk full' }
+            $copyParams = @{
+                Destination = $Destination
+                Force       = [bool]$Force
+                ErrorAction = 'Stop'
+            }
+            if ($LiteralPath) { $copyParams.LiteralPath = $LiteralPath }
+            else { $copyParams.Path = $Path }
+            Microsoft.PowerShell.Management\Copy-Item @copyParams
+        }
 
         {
             Copy-ShellFlowFilesTransactional -Items @(
