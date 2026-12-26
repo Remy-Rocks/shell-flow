@@ -81,6 +81,11 @@ function Test-ShellFlowFileSyntax {
 
     switch ([System.IO.Path]::GetExtension($Path).ToLowerInvariant()) {
         '.ps1' {
+            $raw = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop
+            if ($raw -match '^\s*<(!doctype|html|head|body|script|\?xml)\b') {
+                throw "PowerShell syntax check failed for '$Path': content looks like HTML/XML, not a script."
+            }
+
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile($Path, [ref]$tokens, [ref]$errors) | Out-Null
