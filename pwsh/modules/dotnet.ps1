@@ -23,14 +23,14 @@ if (Get-Command dotnet -ErrorAction SilentlyContinue) {
 
         dotnet new console -o $dir | Out-Null
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $dir -PathType Container)) {
-            Write-Error 'Failed to create scratch project.'
+            Write-Error 'Failed to create scratch project.' -ErrorAction Continue
             return
         }
 
         Set-Location -LiteralPath $dir
         dotnet new sln -n Scratch | Out-Null
         if ($LASTEXITCODE -ne 0) {
-            Write-Error "Failed to create Scratch solution in '$dir'."
+            Write-Error "Failed to create Scratch solution in '$dir'." -ErrorAction Continue
             return
         }
 
