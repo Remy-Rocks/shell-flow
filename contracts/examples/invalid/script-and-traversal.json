@@ -1,0 +1,8 @@
+{
+    "schemaVersion": "1.0.0",
+    "name": "bad-template",
+    "postCopyScript": "setup.ps1",
+    "cleanup": [
+        "../secrets.env"
+    ]
+}

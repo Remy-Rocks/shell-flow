@@ -1,0 +1,39 @@
+{
+    "schemaVersion": "1.0.0",
+    "name": "dotnet-service",
+    "description": "Shared .NET template with API, worker, and minimal variants",
+    "defaultVariant": "api",
+    "cleanup": [
+        "template.json",
+        "docs/template-guide.md"
+    ],
+    "placeholders": {
+        "__PROJECT_NAME__": "projectName",
+        "__PROJECT_NAMESPACE__": "projectNamespace",
+        "__PROJECT_SLUG__": "projectSlug"
+    },
+    "variants": {
+        "api": {
+            "description": "ASP.NET Core Minimal API with xUnit tests",
+            "overlayDir": "variants/api",
+            "exclude": [
+                "variants/**"
+            ],
+            "preset": "school-dotnet"
+        },
+        "worker": {
+            "description": "Background Worker Service (systemd-ready)",
+            "overlayDir": "variants/worker",
+            "exclude": [
+                "variants/**"
+            ]
+        },
+        "minimal": {
+            "description": "Solution with Core and Tests only",
+            "exclude": [
+                "variants/**",
+                "docker-compose.yml"
+            ]
+        }
+    }
+}
